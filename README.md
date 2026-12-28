@@ -37,3 +37,7 @@ Git import is an administrator-controlled **metadata-only** workflow: a reposito
 - `package-lock.json`: immutable SDK Git pin and exact compiler version
 
 No automatic deployment, npm publishing or production launch is configured.
+
+## License
+
+This starter is released under the [MIT License](LICENSE).
