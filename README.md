@@ -6,7 +6,7 @@ Choose **Use this template** or **Fork** and clone your own copy. The example is
 
 ## Build and preview
 
-Requires Node.js 22+ (npm and Git in PATH).
+Requires Node.js 22+, npm and Git (for cloning). The [public SDK](https://www.npmjs.com/package/@sharpichka/sdk) is pinned to version `0.1.0` in the npm lockfile; no GitHub credentials or SDK source builds are required.
 
 ```sh
 npm ci
@@ -34,7 +34,7 @@ Git import is an administrator-controlled **metadata-only** workflow: a reposito
 - `src/activity.ts` and `dist/activity.js`: reproducible example entrypoint
 - `preview.html`, `preview.css`, `scripts/preview*.mjs`: private loopback browser demo
 - `tests/activity.test.mjs`: SDK validation and behavior tests
-- `package-lock.json`: immutable SDK Git pin and exact compiler version
+- `package-lock.json`: exact npm SDK version, registry integrity and compiler version
 
 No automatic deployment, npm publishing or production launch is configured.
 

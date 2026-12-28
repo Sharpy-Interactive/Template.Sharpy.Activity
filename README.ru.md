@@ -6,7 +6,7 @@
 
 ## Сборка и просмотр
 
-Нужны Node.js 22+, npm и Git в PATH.
+Нужны Node.js 22+, npm и Git (для клонирования). Версия [публичного SDK](https://www.npmjs.com/package/@sharpichka/sdk) `0.1.0` закреплена в npm lock-файле; доступ к GitHub и сборка исходников SDK не нужны.
 
 ```sh
 npm ci
@@ -34,7 +34,7 @@ npm run preview
 - `src/activity.ts` и `dist/activity.js`: исходный и собранный пример
 - `preview.html`, `preview.css`, `scripts/preview*.mjs`: локальная браузерная демонстрация
 - `tests/activity.test.mjs`: тесты контракта SDK и поведения
-- `package-lock.json`: immutable Git-пин SDK и версия компилятора
+- `package-lock.json`: точная npm-версия SDK, контрольная сумма реестра и версия компилятора
 
 Автоматический деплой, публикация в npm и запуск на боевом сервере не настроены.
 
