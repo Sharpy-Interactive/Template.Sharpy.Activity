@@ -12,7 +12,7 @@ const manifest = JSON.parse(await readFile(new URL('../sharpy.activity.json', im
 if (activities.openManifest(manifest).getEntrypoint() !== entrypoint) throw Error('worker entrypoint mismatch');
 
 const allowed = new Set([
-  'worker/activity.ts', 'src/activity.ts', 'src/local-achievements.ts', 'src/local-achievements.json',
+  'worker/activity.ts', 'src/activity.ts', 'src/local-achievements.ts', 'src/local-achievements.json', 'sharpy.activity.json',
   'node_modules/@sharpichka/sdk/dist/activities.js',
   'node_modules/@sharpichka/sdk/dist/activity-scopes.js',
   'node_modules/@sharpichka/sdk/dist/achievements.js',
@@ -35,6 +35,10 @@ const worker = result.outputFiles[0].contents;
 if (worker.byteLength > 256 * 1024) throw Error('worker exceeds 256 KiB');
 await mkdir(new URL('../dist/worker/', import.meta.url), { recursive: true });
 await writeFile(new URL('../' + entrypoint, import.meta.url), worker);
+// tsc can reformat copied JSON. Keep the emitted local-only declaration
+// byte-identical to the generated author resource.
+await writeFile(new URL('../dist/local-achievements.json', import.meta.url),
+  await readFile(new URL('../src/local-achievements.json', import.meta.url)));
 const files = [
   { path: entrypoint, mime: 'text/javascript', bytes: worker },
   { path: document, mime: 'text/html', bytes: await readFile(new URL('../' + document, import.meta.url)) },

@@ -1,0 +1,17 @@
+{
+  "id": "hello-counter",
+  "views": [
+    "overview",
+    "counter"
+  ],
+  "immersiveViews": [
+    "counter"
+  ],
+  "scopes": [
+    "activity:launch:guest",
+    "activity:launch:account"
+  ],
+  "availability": {
+    "kind": "permanent"
+  }
+}

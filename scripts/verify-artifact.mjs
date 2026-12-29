@@ -1,28 +1,14 @@
 import { createHash } from 'node:crypto';
-import { lstat, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import activities from '@sharpichka/sdk/activities';
 import { parseActivityWorkerRuntime } from '@sharpichka/sdk/activity-worker';
+import { compileAuthorConfig, regularFile, encodeManifest } from './author-config.mjs';
 
 const root = new URL('../', import.meta.url);
 const documentPath = 'worker/document.html';
 const entrypointPath = 'dist/worker/activity.js';
 const maximumSizes = { 'text/javascript': 256 * 1024, 'text/html': 64 * 1024 };
 
-async function regularFile(base, file, maximum) {
-  // The starter only serves these fixed paths. Reject symlinks in every
-  // component as well as symlinked leaf files.
-  const parts = file.split('/');
-  for (let i = 1; i <= parts.length; i++) {
-    const stat = await lstat(new URL(parts.slice(0, i).join('/'), base));
-    if (stat.isSymbolicLink() || (i < parts.length ? !stat.isDirectory() : !stat.isFile() || stat.size > maximum)) {
-      throw new Error('invalid_artifact_file: ' + file);
-    }
-  }
-  const bytes = await readFile(new URL(file, base));
-  if (bytes.length > maximum) throw new Error('invalid_artifact_file: ' + file);
-  return bytes;
-}
 
 function exactKeys(object, keys) {
   return object && typeof object === 'object' && !Array.isArray(object) &&
@@ -30,7 +16,13 @@ function exactKeys(object, keys) {
 }
 
 export async function verifyArtifact(base = root) {
+  const generated = await compileAuthorConfig(base);
   const manifestBytes = await regularFile(base, 'sharpy.activity.json', 64 * 1024);
+  if (!manifestBytes.equals(generated.manifestBytes)) throw new Error('author_manifest_drift');
+  for (const path of ['src/local-achievements.json', 'dist/local-achievements.json']) {
+    const bytes = await regularFile(base, path, 64 * 1024);
+    if (!bytes.equals(generated.localGoalBytes)) throw new Error('author_local_goal_drift: ' + path);
+  }
   const manifest = JSON.parse(manifestBytes);
   const activity = activities.openManifest(manifest);
   const inventoryBytes = await regularFile(base, 'sharpy.activity.package.json', 64 * 1024);
@@ -54,6 +46,7 @@ export async function verifyArtifact(base = root) {
     }
     files.set(file.path, bytes);
   }
+  if (!inventoryBytes.equals(encodeManifest(inventory))) throw new Error('noncanonical_artifact_inventory');
   return { activity, manifestBytes, inventoryBytes, files, inventory };
 }
 

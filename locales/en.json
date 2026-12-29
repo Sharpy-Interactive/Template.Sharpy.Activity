@@ -1,0 +1,11 @@
+{
+  "locale": "en",
+  "name": "Hello counter",
+  "description": "A simple example activity with a local counter.",
+  "achievements": {
+    "three-presses": {
+      "title": "Three presses",
+      "description": "Press the local counter three times."
+    }
+  }
+}

@@ -7,7 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json && node scripts/build-worker.mjs",
+    "build": "node scripts/author-config.mjs && tsc -p tsconfig.json && tsc -p tsconfig.worker.json && node scripts/build-worker.mjs",
     "test": "npm run build && node --test tests/*.test.mjs",
     "demo": "npm run build && node scripts/demo.mjs",
     "preview": "npm run build && node scripts/preview.mjs",

@@ -360,6 +360,40 @@
   });
   var activity_worker_default = activityWorker;
 
+  // sharpy.activity.json
+  var sharpy_activity_default = {
+    schemaVersion: 2,
+    id: "hello-counter",
+    name: {
+      ru: "\u0421\u0447\u0451\u0442\u0447\u0438\u043A",
+      en: "Hello counter",
+      uk: "\u041B\u0456\u0447\u0438\u043B\u044C\u043D\u0438\u043A",
+      be: "\u041B\u0456\u0447\u044B\u043B\u044C\u043D\u0456\u043A"
+    },
+    description: {
+      ru: "\u041F\u0440\u043E\u0441\u0442\u0430\u044F \u0434\u0435\u043C\u043E\u043D\u0441\u0442\u0440\u0430\u0446\u0438\u043E\u043D\u043D\u0430\u044F \u0430\u043A\u0442\u0438\u0432\u043D\u043E\u0441\u0442\u044C \u0441 \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u043C \u0441\u0447\u0451\u0442\u0447\u0438\u043A\u043E\u043C.",
+      en: "A simple example activity with a local counter.",
+      uk: "\u041F\u0440\u043E\u0441\u0442\u0430 \u0434\u0435\u043C\u043E\u043D\u0441\u0442\u0440\u0430\u0446\u0456\u0439\u043D\u0430 \u0430\u043A\u0442\u0438\u0432\u043D\u0456\u0441\u0442\u044C \u0456\u0437 \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u0438\u043C \u043B\u0456\u0447\u0438\u043B\u044C\u043D\u0438\u043A\u043E\u043C.",
+      be: "\u041F\u0440\u043E\u0441\u0442\u0430\u044F \u0434\u044D\u043C\u0430\u043D\u0441\u0442\u0440\u0430\u0446\u044B\u0439\u043D\u0430\u044F \u0430\u043A\u0442\u044B\u045E\u043D\u0430\u0441\u0446\u044C \u0437 \u043B\u0430\u043A\u0430\u043B\u044C\u043D\u044B\u043C \u043B\u0456\u0447\u044B\u043B\u044C\u043D\u0456\u043A\u0430\u043C."
+    },
+    sdkVersion: "1",
+    entrypoint: "dist/worker/activity.js",
+    views: [
+      "overview",
+      "counter"
+    ],
+    immersiveViews: [
+      "counter"
+    ],
+    availability: {
+      kind: "permanent"
+    },
+    scopes: [
+      "activity:launch:guest",
+      "activity:launch:account"
+    ]
+  };
+
   // node_modules/@sharpichka/sdk/dist/activity-scopes.js
   var ACTIVITY_LAUNCH_SCOPES = Object.freeze(["activity:launch:guest", "activity:launch:account"]);
   var ACHIEVEMENT_SCOPES = Object.freeze([
@@ -757,19 +791,22 @@
   var local_achievements_default = [
     {
       id: "three-presses",
+      progress: {
+        kind: "counter",
+        target: 3
+      },
       title: {
-        en: "Three presses",
         ru: "\u0422\u0440\u0438 \u043D\u0430\u0436\u0430\u0442\u0438\u044F",
+        en: "Three presses",
         uk: "\u0422\u0440\u0438 \u043D\u0430\u0442\u0438\u0441\u043A\u0430\u043D\u043D\u044F",
         be: "\u0422\u0440\u044B \u043D\u0430\u0446\u0456\u0441\u043A\u0430\u043D\u043D\u0456"
       },
       description: {
-        en: "Press the local counter three times.",
         ru: "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0439 \u0441\u0447\u0451\u0442\u0447\u0438\u043A \u0442\u0440\u0438 \u0440\u0430\u0437\u0430.",
+        en: "Press the local counter three times.",
         uk: "\u041D\u0430\u0442\u0438\u0441\u043D\u0456\u0442\u044C \u043D\u0430 \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u0438\u0439 \u043B\u0456\u0447\u0438\u043B\u044C\u043D\u0438\u043A \u0442\u0440\u0438\u0447\u0456.",
         be: "\u041D\u0430\u0446\u0456\u0441\u043D\u0456\u0446\u0435 \u043D\u0430 \u043B\u0430\u043A\u0430\u043B\u044C\u043D\u044B \u043B\u0456\u0447\u044B\u043B\u044C\u043D\u0456\u043A \u0442\u0440\u044B \u0440\u0430\u0437\u044B."
-      },
-      progress: { kind: "counter", target: 3 }
+      }
     }
   ];
 
@@ -809,7 +846,7 @@
   var counter = new Counter();
   function render(app) {
     const localGoal = localCounterProgress(counter.value);
-    app.render(worker.view().addHeading("Hello counter").addText(String(counter.value)).addNode(worker.view("row").addButton("increment", "+1", counter.value >= 1e3).addButton("reset", "Reset")).addText("Local demo only \xB7 " + localCounterTitle + ": " + localGoal.progress + "/" + localCounterTarget + (localGoal.completed ? " (goal reached)" : "")));
+    app.render(worker.view().addHeading(sharpy_activity_default.name.en).addText(String(counter.value)).addNode(worker.view("row").addButton("increment", "+1", counter.value >= 1e3).addButton("reset", "Reset")).addText("Local demo only \xB7 " + localCounterTitle + ": " + localGoal.progress + "/" + localCounterTarget + (localGoal.completed ? " (goal reached)" : "")));
   }
   worker.createApp(port, {
     onInit(_, app) {

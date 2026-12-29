@@ -15,8 +15,18 @@
   },
   "sdkVersion": "1",
   "entrypoint": "dist/worker/activity.js",
-  "views": ["overview", "counter"],
-  "immersiveViews": ["counter"],
-  "scopes": ["activity:launch:guest", "activity:launch:account"],
-  "availability": { "kind": "permanent" }
+  "views": [
+    "overview",
+    "counter"
+  ],
+  "immersiveViews": [
+    "counter"
+  ],
+  "availability": {
+    "kind": "permanent"
+  },
+  "scopes": [
+    "activity:launch:guest",
+    "activity:launch:account"
+  ]
 }

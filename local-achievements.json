@@ -1,0 +1,9 @@
+[
+  {
+    "id": "three-presses",
+    "progress": {
+      "kind": "counter",
+      "target": 3
+    }
+  }
+]

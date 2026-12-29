@@ -1,4 +1,5 @@
 import activityWorker, { type ActivityWorkerApp, type ActivityWorkerTransport } from '@sharpichka/sdk/activity-worker';
+import manifest from '../sharpy.activity.json' with { type: 'json' };
 import { Counter } from '../src/activity.js';
 import { localCounterProgress, localCounterTarget, localCounterTitle } from '../src/local-achievements.js';
 
@@ -15,7 +16,7 @@ const worker = activityWorker;
 const counter = new Counter();
 function render(app: ActivityWorkerApp) {
   const localGoal = localCounterProgress(counter.value);
-  app.render(worker.view().addHeading('Hello counter')
+  app.render(worker.view().addHeading(manifest.name.en)
     .addText(String(counter.value)).addNode(worker.view('row')
       .addButton('increment', '+1', counter.value >= 1000).addButton('reset', 'Reset'))
     .addText('Local demo only · ' + localCounterTitle + ': ' + localGoal.progress + '/' + localCounterTarget +

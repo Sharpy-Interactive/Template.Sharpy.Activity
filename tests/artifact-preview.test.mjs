@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { compileAuthorConfig } from '../scripts/author-config.mjs';
 import { cp, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,7 +15,7 @@ const root = new URL('../', import.meta.url);
 async function fixture(t) {
   const directory = await mkdtemp(join(tmpdir(), 'sharpy-artifact-preview-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
-  for (const name of ['sharpy.activity.json', 'sharpy.activity.package.json', 'dist', 'worker']) {
+  for (const name of ['activity.config.json', 'local-achievements.json', 'locales', 'src', 'sharpy.activity.json', 'sharpy.activity.package.json', 'dist', 'worker']) {
     await cp(new URL(name, root), join(directory, name), { recursive: true });
   }
   return { directory, url: pathToFileURL(directory + '/') };
@@ -34,7 +35,7 @@ test('standalone preflight rejects altered artifact, duplicate entries and symli
     ...initial.inventory, files: [initial.inventory.files[0], initial.inventory.files[0]],
   }));
   await assert.rejects(verifyArtifact(url), /invalid_artifact_inventory_entry/);
-  await writeFile(inventoryPath, JSON.stringify(initial.inventory));
+  await writeFile(inventoryPath, initial.inventoryBytes);
   await rm(path);
   await symlink(new URL(initial.inventory.entrypoint, root), path);
   await assert.rejects(verifyArtifact(url), /invalid_artifact_file/);
@@ -65,4 +66,53 @@ test('preview HTTP entry serves only reviewed worker bytes; source demo remains 
     assert.equal((await fetch(base + forbidden)).status, 404);
   }
   assert.equal((await fetch(base + '/' + inventory.entrypoint, { method: 'POST' })).status, 404);
+});
+
+
+test('author config requires all locale resources and the fixed TypeScript entrypoint', async t => {
+  const { directory, url } = await fixture(t);
+  const source = join(directory, 'worker/activity.ts');
+  const code = await readFile(source);
+  await rm(source);
+  await assert.rejects(compileAuthorConfig(url), /invalid_artifact_file: worker\/activity\.ts/);
+  await symlink(new URL('worker/activity.ts', root), source);
+  await assert.rejects(compileAuthorConfig(url), /invalid_artifact_file: worker\/activity\.ts/);
+  await rm(source);
+  await writeFile(source, code);
+  const locale = join(directory, 'locales/be.json');
+  const be = JSON.parse(await readFile(locale));
+  await rm(locale);
+  await assert.rejects(compileAuthorConfig(url), /invalid_artifact_file: locales\/be\.json/);
+  await writeFile(locale, JSON.stringify({ ...be, locale: 'uk' }));
+  await assert.rejects(compileAuthorConfig(url), /invalid_activity_locales: be/);
+  await writeFile(locale, JSON.stringify({ ...be, achievements: {} }));
+  await assert.rejects(compileAuthorConfig(url), /invalid_activity_locales: be/);
+  await writeFile(locale, JSON.stringify(be));
+  const configPath = join(directory, 'activity.config.json');
+  const config = JSON.parse(await readFile(configPath));
+  await writeFile(configPath, JSON.stringify({ ...config, entrypoint: 'dist/worker/activity.js' }));
+  await assert.rejects(compileAuthorConfig(url), /invalid_activity_definition/);
+});
+
+test('canonical generated metadata and local goal bytes detect author/source drift', async t => {
+  const { directory, url } = await fixture(t);
+  const first = await compileAuthorConfig(url);
+  const second = await compileAuthorConfig(url);
+  assert.deepEqual(first, second);
+  assert.deepEqual(first.manifestBytes, await readFile(join(directory, 'sharpy.activity.json')));
+  assert.deepEqual(first.localGoalBytes, await readFile(join(directory, 'src/local-achievements.json')));
+  assert.deepEqual(first.localGoalBytes, await readFile(join(directory, 'dist/local-achievements.json')));
+  const locale = join(directory, 'locales/en.json');
+  const originalLocale = await readFile(locale);
+  const en = JSON.parse(originalLocale);
+  await writeFile(locale, JSON.stringify({ ...en, name: 'Updated counter' }));
+  await assert.rejects(verifyArtifact(url), /author_manifest_drift/);
+  await writeFile(locale, JSON.stringify({ ...en, achievements: { 'three-presses': { ...en.achievements['three-presses'], title: 'Updated title' } } }));
+  await assert.rejects(verifyArtifact(url), /author_local_goal_drift/);
+  await writeFile(locale, originalLocale);
+  await writeFile(join(directory, 'sharpy.activity.json'), Buffer.concat([first.manifestBytes, Buffer.from('\n')]));
+  await assert.rejects(verifyArtifact(url), /author_manifest_drift/);
+  await writeFile(join(directory, 'sharpy.activity.json'), first.manifestBytes);
+  await writeFile(join(directory, 'dist/local-achievements.json'), Buffer.concat([first.localGoalBytes, Buffer.from('\n')]));
+  await assert.rejects(verifyArtifact(url), /author_local_goal_drift: dist/);
 });
