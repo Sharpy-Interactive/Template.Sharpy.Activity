@@ -1,9 +1,9 @@
-import { sharpy } from '@sharpichka/sdk/activities';
+import activities from '@sharpichka/sdk/activities';
 
 type Locale = 'en' | 'ru' | 'uk' | 'be';
 
 export function openActivity(manifest: unknown, locale: Locale = 'en') {
-  const activity = sharpy.activities.openManifest(manifest);
+  const activity = activities.openManifest(manifest);
   return {
     id: activity.getId(),
     name: activity.getName(locale),

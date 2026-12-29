@@ -1,4 +1,4 @@
-import { sharpy, type ActivityWorkerTransport } from '@sharpichka/sdk/activities';
+import activityWorker, { type ActivityWorkerTransport } from '@sharpichka/sdk/activity-worker';
 import { Counter } from '../src/activity.js';
 
 /** The host sends only the protocol's activity/view context and button events. */
@@ -10,7 +10,7 @@ self.addEventListener('message', event => {
   if ('data' in event) port.onmessage?.({ data: event.data });
 });
 
-const worker = sharpy.activities.worker;
+const worker = activityWorker;
 const counter = new Counter();
 worker.createApp(port, {
   onInit(_, app) {

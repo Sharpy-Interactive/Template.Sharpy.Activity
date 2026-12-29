@@ -2,13 +2,14 @@ import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { sharpy } from '@sharpichka/sdk/activities';
+import activities from '@sharpichka/sdk/activities';
+import activityWorker from '@sharpichka/sdk/activity-worker';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const document = 'worker/document.html';
 const entrypoint = 'dist/worker/activity.js';
 const manifest = JSON.parse(await readFile(new URL('../sharpy.activity.json', import.meta.url), 'utf8'));
-if (sharpy.activities.openManifest(manifest).getEntrypoint() !== entrypoint) throw Error('worker entrypoint mismatch');
+if (activities.openManifest(manifest).getEntrypoint() !== entrypoint) throw Error('worker entrypoint mismatch');
 
 const allowed = new Set([
   'worker/activity.ts', 'src/activity.ts',
@@ -40,4 +41,4 @@ const files = [
   path, mime, size: bytes.byteLength, sha256: createHash('sha256').update(bytes).digest('hex'),
 }));
 await writeFile(new URL('../sharpy.activity.package.json', import.meta.url),
-  JSON.stringify({ schemaVersion: 1, document, entrypoint, runtime: sharpy.activities.worker.runtime, files }, null, 2) + '\n');
+  JSON.stringify({ schemaVersion: 1, document, entrypoint, runtime: activityWorker.runtime, files }, null, 2) + '\n');

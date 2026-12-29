@@ -2,11 +2,11 @@
 
 [Русский](README.ru.md) · [SDK documentation](https://github.com/Sharpy-Interactive/App.Sharpy.SDK/wiki)
 
-Choose **Use this template** or **Fork** and clone your own copy. The example is a small standalone, local counter with a validated four-language metadata manifest. It uses the official `sharpy.activities.openManifest()` SDK and includes a real declarative hosted worker package.
+Choose **Use this template** or **Fork** and clone your own copy. The example is a small standalone, local counter with a validated four-language metadata manifest. It uses the official `activities.openManifest()` (default import from `@sharpichka/sdk/activities`) SDK and includes a real declarative hosted worker package.
 
 ## Build and preview
 
-Requires Node.js 22+, npm and Git (for cloning). The [public SDK](https://www.npmjs.com/package/@sharpichka/sdk) is pinned to version `0.6.0` in the npm lockfile; no GitHub credentials or SDK source builds are required.
+Requires Node.js 22+, npm and Git (for cloning). The [public SDK](https://www.npmjs.com/package/@sharpichka/sdk) is pinned to version `0.7.0` in the npm lockfile; no GitHub credentials or SDK source builds are required.
 
 ```sh
 npm ci

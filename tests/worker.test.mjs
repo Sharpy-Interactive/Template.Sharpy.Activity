@@ -4,15 +4,16 @@ import { readFile, lstat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { createContext, Script, runInContext } from 'node:vm';
 import { TextEncoder } from 'node:util';
-import { sharpy, parseActivityWorkerMessage } from '@sharpichka/sdk/activities';
+import activities from '@sharpichka/sdk/activities';
+import activityWorker, { parseActivityWorkerMessage } from '@sharpichka/sdk/activity-worker';
 
 const fromRoot = path => new URL('../' + path, import.meta.url);
 const inventory = JSON.parse(await readFile(fromRoot('sharpy.activity.package.json'), 'utf8'));
 const manifest = JSON.parse(await readFile(fromRoot('sharpy.activity.json'), 'utf8'));
 
 test('reviewable two-file artifact has exact digests, marker and matching entrypoint', async () => {
-  assert.deepEqual(inventory.runtime, sharpy.activities.worker.runtime);
-  assert.equal(inventory.entrypoint, sharpy.activities.openManifest(manifest).getEntrypoint());
+  assert.deepEqual(inventory.runtime, activityWorker.runtime);
+  assert.equal(inventory.entrypoint, activities.openManifest(manifest).getEntrypoint());
   assert.deepEqual(inventory.files.map(file => file.path).sort(), [inventory.document, inventory.entrypoint].sort());
   assert.equal(inventory.files.length, 2);
   for (const file of inventory.files) {

@@ -2,11 +2,11 @@
 
 [English](README.md) · [Документация SDK](https://github.com/Sharpy-Interactive/App.Sharpy.SDK/wiki)
 
-Выберите **Use this template** или **Fork**, затем клонируйте свою копию. Демонстрация представляет локальный счётчик с четырьмя языками в проверяемом манифесте. Используется официальный SDK `sharpy.activities.openManifest()`; включён декларативный hosted worker.
+Выберите **Use this template** или **Fork**, затем клонируйте свою копию. Демонстрация представляет локальный счётчик с четырьмя языками в проверяемом манифесте. Используется официальный SDK `activities.openManifest()` (импорт по умолчанию из `@sharpichka/sdk/activities`); включён декларативный hosted worker.
 
 ## Сборка и просмотр
 
-Нужны Node.js 22+, npm и Git (для клонирования). Версия [публичного SDK](https://www.npmjs.com/package/@sharpichka/sdk) `0.6.0` закреплена в npm lock-файле; доступ к GitHub и сборка исходников SDK не нужны.
+Нужны Node.js 22+, npm и Git (для клонирования). Версия [публичного SDK](https://www.npmjs.com/package/@sharpichka/sdk) `0.7.0` закреплена в npm lock-файле; доступ к GitHub и сборка исходников SDK не нужны.
 
 ```sh
 npm ci
