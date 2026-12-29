@@ -15,7 +15,7 @@ const root = new URL('../', import.meta.url);
 async function fixture(t) {
   const directory = await mkdtemp(join(tmpdir(), 'sharpy-artifact-preview-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
-  for (const name of ['activity.config.json', 'local-achievements.json', 'locales', 'src', 'sharpy.activity.json', 'sharpy.activity.package.json', 'dist', 'worker']) {
+  for (const name of ['activity.config.mjs', 'local-achievements.json', 'locales', 'src', 'sharpy.activity.json', 'sharpy.activity.package.json', 'dist', 'worker']) {
     await cp(new URL(name, root), join(directory, name), { recursive: true });
   }
   return { directory, url: pathToFileURL(directory + '/') };
@@ -88,9 +88,9 @@ test('author config requires all locale resources and the fixed TypeScript entry
   await writeFile(locale, JSON.stringify({ ...be, achievements: {} }));
   await assert.rejects(compileAuthorConfig(url), /invalid_activity_locales: be/);
   await writeFile(locale, JSON.stringify(be));
-  const configPath = join(directory, 'activity.config.json');
-  const config = JSON.parse(await readFile(configPath));
-  await writeFile(configPath, JSON.stringify({ ...config, entrypoint: 'dist/worker/activity.js' }));
+  const configPath = join(directory, 'activity.config.mjs');
+  const config = await readFile(configPath, 'utf8');
+  await writeFile(configPath, config.replace("id: 'hello-counter',", "id: 'hello-counter', entrypoint: 'dist/worker/activity.js',"));
   await assert.rejects(compileAuthorConfig(url), /invalid_activity_definition/);
 });
 
@@ -115,4 +115,18 @@ test('canonical generated metadata and local goal bytes detect author/source dri
   await writeFile(join(directory, 'sharpy.activity.json'), first.manifestBytes);
   await writeFile(join(directory, 'dist/local-achievements.json'), Buffer.concat([first.localGoalBytes, Buffer.from('\n')]));
   await assert.rejects(verifyArtifact(url), /author_local_goal_drift: dist/);
+});
+
+test('SDK author config accepts Date-based seasonal metadata and rejects strings', async t => {
+  const { directory, url } = await fixture(t);
+  const path = join(directory, 'activity.config.mjs');
+  const original = await readFile(path, 'utf8');
+  const permanent = "availability: { kind: 'permanent' }";
+  const seasonal = "availability: { kind: 'seasonal', startsAt: new Date(Date.UTC(2026, 11, 1)), endsAt: new Date(Date.UTC(2027, 0, 15)) }";
+  await writeFile(path, original.replace(permanent, seasonal));
+  const generated = await compileAuthorConfig(url);
+  const manifest = JSON.parse(generated.manifestBytes);
+  assert.deepEqual(manifest.availability, { kind: 'seasonal', startsAt: '2026-12-01T00:00:00.000Z', endsAt: '2027-01-15T00:00:00.000Z' });
+  await writeFile(path, original.replace(permanent, "availability: { kind: 'seasonal', startsAt: '2026-12-01T00:00:00.000Z', endsAt: '2027-01-15T00:00:00.000Z' }"));
+  await assert.rejects(compileAuthorConfig(url), /invalid_activity_date/);
 });

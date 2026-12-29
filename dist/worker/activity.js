@@ -94,6 +94,46 @@
   function exactKeys(value, allowed) {
     return Object.keys(value).every((key) => allowed.includes(key));
   }
+  function isReviewedUrl(value) {
+    if (typeof value !== "string" || value.length > 2048)
+      return false;
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" && !url.username && !url.password && !url.hash && url.href === value;
+    } catch {
+      return false;
+    }
+  }
+  function reviewedUrls(value) {
+    if (!Array.isArray(value) || value.length > 20)
+      return null;
+    const items = Array.from(value);
+    return items.every(isReviewedUrl) && new Set(items).size === items.length ? items : null;
+  }
+  function parseRuntimeNetwork(value) {
+    const obj = record(value);
+    if (!obj || !exactKeys(obj, ["images", "media", "http"]))
+      return null;
+    const images = reviewedUrls(obj["images"]);
+    const media = reviewedUrls(obj["media"]);
+    const rawHttp = obj["http"];
+    if (!images || !media || !Array.isArray(rawHttp) || rawHttp.length > 20)
+      return null;
+    const http = [];
+    for (const raw of rawHttp) {
+      const item = record(raw);
+      if (!item || !exactKeys(item, ["url", "methods"]) || !isReviewedUrl(item["url"]))
+        return null;
+      const rawMethods = item["methods"];
+      if (!Array.isArray(rawMethods) || !rawMethods.length || rawMethods.length > 2)
+        return null;
+      const methods = Array.from(rawMethods);
+      if (!methods.every((method) => method === "GET" || method === "POST") || new Set(methods).size !== methods.length || http.some((existing) => existing.url === item["url"]))
+        return null;
+      http.push({ url: item["url"], methods });
+    }
+    return { images, media, http };
+  }
   function parseRuntimeView(value, network) {
     let count = 0;
     let characters = 0;
@@ -174,15 +214,42 @@
     return null;
   }
   function isActivityNode(node) {
-    if (node.type === "image" || node.type === "media")
+    if (node.type === "media")
       return false;
     return node.type === "stack" || node.type === "row" ? node.children.every(isActivityNode) : true;
   }
-  function parseActivityWorkerMessage(value) {
+  function parseActivityImagePolicy(value) {
+    const policy = copyMessage(value);
+    if (!policy || !exact(policy, ["images"]))
+      return null;
+    const network = parseRuntimeNetwork({ images: policy["images"], media: [], http: [] });
+    if (!network)
+      return null;
+    if (network.images.some((url) => {
+      const authority = url.slice(8).split(/[/?]/, 1)[0] ?? "";
+      const host = new URL(url).hostname;
+      return authority.includes(":") || authority.includes("%") || !host.includes(".") || /^[0-9.]+$/.test(host) || /(?:^|\.)(?:localhost|local|internal|test|invalid|example|onion|home|lan|arpa|corp|intranet)$/.test(host) || host === "sharpichka.ru" || host.endsWith(".sharpichka.ru");
+    }))
+      return null;
+    return Object.freeze({ images: Object.freeze([...network.images]) });
+  }
+  var denyImages = Object.freeze({ images: Object.freeze([]) });
+  function imagePolicyOrThrow(input) {
+    if (input === void 0)
+      return denyImages;
+    const policy = parseActivityImagePolicy(input);
+    if (!policy)
+      throw Error("invalid_activity_image_policy");
+    return policy;
+  }
+  function parseActivityWorkerMessage(value, imagePolicy) {
+    const policy = imagePolicy === void 0 ? denyImages : parseActivityImagePolicy(imagePolicy);
+    if (!policy)
+      return null;
     const message = copyMessage(value);
     if (!message || !exact(message, ["kind", "view"]) || message["kind"] !== "render")
       return null;
-    const node = parseRuntimeView(message["view"], { images: [], media: [], http: [] });
+    const node = parseRuntimeView(message["view"], { images: [...policy.images], media: [], http: [] });
     return node && isActivityNode(node) ? { kind: "render", view: node } : null;
   }
   function activeButtons(node) {
@@ -198,13 +265,15 @@
   }
   var ActivityWorkerViewSession = class {
     #context;
+    #imagePolicy;
     #state = "waiting";
     #buttons = /* @__PURE__ */ new Set();
-    constructor(context) {
+    constructor(context, imagePolicy) {
       const message = parseActivityHostMessage({ kind: "init", context });
       if (!message || message.kind !== "init")
         throw new Error("invalid_activity_context");
       this.#context = message.context;
+      this.#imagePolicy = imagePolicyOrThrow(imagePolicy);
       Object.freeze(this);
     }
     /** Emit one immutable context, never a user ID, token or scope grant. */
@@ -225,7 +294,7 @@
         this.close();
         return null;
       }
-      const message = parseActivityWorkerMessage(value);
+      const message = parseActivityWorkerMessage(value, this.#imagePolicy);
       if (!message) {
         this.close();
         return null;
@@ -249,10 +318,12 @@
   var ActivityViewBuilder = class _ActivityViewBuilder {
     #layout;
     #children = [];
-    constructor(layout = "stack") {
+    #imagePolicy;
+    constructor(layout = "stack", imagePolicy) {
       if (layout !== "stack" && layout !== "row")
         throw new TypeError("invalid_activity_layout");
       this.#layout = layout;
+      this.#imagePolicy = imagePolicyOrThrow(imagePolicy);
     }
     addHeading(text2) {
       return this.addNode({ type: "heading", text: text2 });
@@ -263,8 +334,11 @@
     addButton(id, label, disabled = false) {
       return this.addNode({ type: "button", id, label, ...disabled ? { disabled } : {} });
     }
+    addImage(url, alt) {
+      return this.addNode({ type: "image", url, alt });
+    }
     addNode(node) {
-      const message = parseActivityWorkerMessage({ kind: "render", view: node instanceof _ActivityViewBuilder ? node.build() : node });
+      const message = parseActivityWorkerMessage({ kind: "render", view: node instanceof _ActivityViewBuilder ? node.build() : node }, this.#imagePolicy);
       if (!message)
         throw new Error("invalid_activity_view");
       if (this.#children.length >= 16)
@@ -273,7 +347,7 @@
       return this;
     }
     build() {
-      const message = parseActivityWorkerMessage({ kind: "render", view: { type: this.#layout, children: this.#children } });
+      const message = parseActivityWorkerMessage({ kind: "render", view: { type: this.#layout, children: this.#children } }, this.#imagePolicy);
       if (!message)
         throw new Error("invalid_activity_view");
       return message.view;
@@ -282,6 +356,7 @@
   var ActivityWorkerApp = class {
     #port;
     #options;
+    #imagePolicy;
     #context = null;
     #buttons = /* @__PURE__ */ new Set();
     #closed = false;
@@ -293,6 +368,7 @@
         throw new TypeError("activity_init_required");
       this.#port = port2;
       this.#options = { ...options };
+      this.#imagePolicy = imagePolicyOrThrow(options.imagePolicy);
       port2.onmessage = this.#receive;
       Object.freeze(this);
     }
@@ -302,7 +378,7 @@
     render(view) {
       if (!this.#context || this.#closed)
         throw new Error("activity_not_initialized");
-      const message = parseActivityWorkerMessage({ kind: "render", view: view instanceof ActivityViewBuilder ? view.build() : view });
+      const message = parseActivityWorkerMessage({ kind: "render", view: view instanceof ActivityViewBuilder ? view.build() : view }, this.#imagePolicy);
       if (!message)
         throw new Error("invalid_activity_view");
       const buttons = activeButtons(message.view);
@@ -354,9 +430,9 @@
   };
   var activityWorker = Object.freeze({
     runtime: ACTIVITY_WORKER_RUNTIME,
-    view: (layout = "stack") => new ActivityViewBuilder(layout),
+    view: (layout = "stack", imagePolicy) => new ActivityViewBuilder(layout, imagePolicy),
     createApp: (port2, options) => new ActivityWorkerApp(port2, options),
-    createViewSession: (context) => new ActivityWorkerViewSession(context)
+    createViewSession: (context, imagePolicy) => new ActivityWorkerViewSession(context, imagePolicy)
   });
   var activity_worker_default = activityWorker;
 

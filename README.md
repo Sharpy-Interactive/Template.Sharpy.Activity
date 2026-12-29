@@ -6,7 +6,7 @@ Choose **Use this template** or **Fork** and clone your own copy. The example is
 
 ## Build and preview
 
-Requires Node.js 22+, npm and Git (for cloning). The [public SDK](https://www.npmjs.com/package/@sharpichka/sdk) is pinned to version `0.8.0` in the npm lockfile; no GitHub credentials or SDK source builds are required.
+Requires Node.js 22+, npm and Git (for cloning). The [public SDK](https://www.npmjs.com/package/@sharpichka/sdk) is pinned to version `0.9.0` in the npm lockfile; no GitHub credentials or SDK source builds are required.
 
 ```sh
 npm ci
@@ -20,9 +20,9 @@ The last command opens a local-only preview at `http://127.0.0.1:4173` with the 
 
 ## Define your activity
 
-- Edit `activity.config.json`: unique lowercase ID, allowed views (must include `overview`), optional immersive views, launch scopes and permanent or seasonal availability. For a season, use exact UTC ISO timestamps `startsAt` and `endsAt`. No `entrypoint`, `schemaVersion` or `sdkVersion` in the author config.
+- Edit `activity.config.mjs`: unique lowercase ID, allowed views (must include `overview`), optional immersive views, launch scopes and permanent or seasonal availability. For a season, use actual JavaScript `Date` objects, e.g. `startsAt: new Date(Date.UTC(2026, 11, 1))` and `endsAt: new Date(Date.UTC(2027, 0, 15))`; SDK normalizes exact UTC timestamps. No `entrypoint`, `schemaVersion` or `sdkVersion` in the author config.
 - Edit `locales/ru.json`, `locales/en.json`, `locales/uk.json`, and `locales/be.json`: each contains its matching `locale`, `name`, `description` and local demonstration goal translations keyed by ID. None may be missing. Do not copy translations into the generated files.
-- `npm run build` automatically projects the author resources into the reviewed `sharpy.activity.json`, with the existing schema/version and mandatory path. The current published SDK 0.8 has the strict wire parser; the small build-time compatibility projector uses it. No unreleased SDK package is needed.
+- `npm run build` automatically projects the author resources into the reviewed `sharpy.activity.json`, with the existing schema/version and mandatory path. It imports the locale resources and calls `activities.define()` from SDK 0.9. No separate compatibility projector or handwritten wire manifest is needed. The config code executes only in your own local build/preflight, never inside the reviewing platform.
 - The example declares only `activity:launch:guest` and `activity:launch:account`, so both guests and signed-in accounts may use the local counter. No achievement, identity or network scope is requested. Fresh manifests use `scopes`, not `requiresAccount`; sensitive achievement scopes require exact `scopeJustifications` and separately reviewed host authority. Declaring a scope does not grant access.
 - The source entrypoint is always `worker/activity.ts`, the output is always `dist/worker/activity.js`; no author-selectable path, URL, traversal or symlink.
 - Change `src/activity.ts`, `worker/activity.ts` and preview assets. Run the tests and commit the updated source, the author config, locale resources, generated manifests and generated `src/local-achievements.json`, emitted `dist/activity.js` and `dist/local-achievements.*`, and the bundled `dist/worker/activity.js` so reviewers can verify the exact immutable Git revision. The checked-in build is intentionally small and reproducible; the local preview resolves the installed SDK from the immutable dependency.
@@ -30,7 +30,7 @@ The last command opens a local-only preview at `http://127.0.0.1:4173` with the 
 
 ### Local achievement rules
 
-The counter's demo goal is declared with ID and a counter target of three in root `local-achievements.json`. Its localized titles/descriptions live exclusively in the four locale resources. `src/local-achievements.json` and `dist/local-achievements.json` are generated copies for the SDK rule catalog, not author input. The metadata projector includes only activity name/description in the reviewed manifest; local goal translations do not become platform achievement declarations. Its condition is implemented in TypeScript in `src/local-achievements.ts`, using the SDK rule catalog. The bundled Worker displays local progress; resetting the counter resets the demo. This is a pure progress proposal, **not an award**, never persisted or linked to a Sharpy account. The activity manifest declares no achievement scopes or achievement definitions. For durable achievements a reviewed host must separately authorize the proper scopes and enforce trusted evidence; the client must never award itself achievements.
+The counter's demo goal is declared with ID and a counter target of three in root `local-achievements.json`. Its localized titles/descriptions live exclusively in the four locale resources. `src/local-achievements.json` and `dist/local-achievements.json` are generated copies for the SDK rule catalog, not author input. The metadata build includes only activity name/description in the reviewed manifest; local goal translations do not become platform achievement declarations. Its condition is implemented in TypeScript in `src/local-achievements.ts`, using the SDK rule catalog. The bundled Worker displays local progress; resetting the counter resets the demo. This is a pure progress proposal, **not an award**, never persisted or linked to a Sharpy account. The activity manifest declares no achievement scopes or achievement definitions. For durable achievements a reviewed host must separately authorize the proper scopes and enforce trusted evidence; the client must never award itself achievements.
 
 ## Import into Sharpy
 
@@ -46,9 +46,9 @@ Git import is administrator-controlled: an explicitly permitted repository, full
 
 ## Files
 
-- `activity.config.json`, `locales/*.json`: author metadata and single-source translations
+- `activity.config.mjs`, `locales/*.json`: author metadata and single-source translations
 - `sharpy.activity.json`: generated strict wire manifest for review (do not hand edit)
-- `scripts/author-config.mjs`: deterministic published-SDK compatibility projector
+- `scripts/author-config.mjs`: local metadata build using the SDK author config helper
 - `src/activity.ts` / `dist/activity.js`: independent local counter and metadata demo
 - `local-achievements.json` + `src/local-achievements.ts`: local declaration/TypeScript rule, with generated `src/local-achievements.json`, using `achievements.createRuleCatalog()`, with no publication or award authority
 - `worker/activity.ts` / `dist/worker/activity.js`: reproducible hosted worker

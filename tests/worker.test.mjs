@@ -56,7 +56,7 @@ test('classic bundled worker runs the neutral counter without external capabilit
   await event({ kind: 'event', id: 'unknown', action: 'press' });
   await event({ kind: 'event', id: 'reset', action: 'press' });
   assert.equal(sent.length, 5);
-  assert(sent.every(parseActivityWorkerMessage));
+  assert(sent.every(message => parseActivityWorkerMessage(message)));
   assert.deepEqual(sent.map(message => message.view.children[1].text), ['0', '1', '2', '3', '0']);
   assert.match(sent[3].view.children[3].text, /Local demo only.*3\/3.*goal reached/);
   assert.match(sent[4].view.children[3].text, /Local demo only.*0\/3/);
