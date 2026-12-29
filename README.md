@@ -11,11 +11,12 @@ Requires Node.js 22+, npm and Git (for cloning). The [public SDK](https://www.np
 ```sh
 npm ci
 npm test
+npm run verify
 npm run demo
 npm run preview
 ```
 
-The last command serves a local-only preview at `http://127.0.0.1:4173`. Open it, choose a language, increment and reset the counter. Stop the local server with Ctrl+C. There are no API tokens, external requests or privileged host calls in the preview.
+The last command opens a local-only preview at `http://127.0.0.1:4173` with the **actual bundled Worker**, the same SDK messages and bounded declarative UI. Choose a view and language, then exercise the counter buttons. The independent source-only demo remains available at `/local`. Startup verifies SHA-256 and snapshots the files; the Worker response CSP denies network access. Restart the server after changing your code. Stop with Ctrl+C. There are no API tokens, user data or production host permissions.
 
 ## Define your activity
 
@@ -31,13 +32,20 @@ The last command serves a local-only preview at `http://127.0.0.1:4173`. Open it
 
 Git import is administrator-controlled: an explicitly permitted repository, full immutable commit SHA, valid manifests and ordinary Git blobs must undergo host review. Hosted worker preview requires administrator admission and is disabled by default; importing metadata or declaring the marker does not execute, publish or approve any package. Public launch is not enabled. Forks are development copies, not automatically eligible. No host credentials or private data are involved.
 
+### Before submitting for review
+
+1. Run `npm ci`, `npm test`, `npm run verify`, then open `npm run preview`. Verification detects digest mismatches, duplicate entries and symlinks; passing it does not constitute host approval.
+2. Inspect `git diff` for tokens, secrets, personal information or unintended resources. Commit the source, both manifests and the build, then push the commit to your own repository.
+3. Give the reviewer the repository URL and the full result of `git rev-parse HEAD`. Subsequent revisions must be reviewed independently; moving a branch does not overwrite the approved revision.
+
 ## Files
 
 - `sharpy.activity.json`: strict metadata contract
 - `src/activity.ts` / `dist/activity.js`: independent local counter and metadata demo
 - `worker/activity.ts` / `dist/worker/activity.js`: reproducible hosted worker
 - `worker/document.html`, `sharpy.activity.package.json`: inert descriptor and reviewed inventory
-- `preview.html`, `preview.css`, `scripts/preview*.mjs`: private loopback browser demo
+- `preview.html`, `preview-local.html`, `scripts/worker-preview-client.mjs`: actual Worker and independent local demo
+- `scripts/verify-artifact.mjs`: local artifact integrity preflight
 - `tests/activity.test.mjs`: SDK validation and behavior tests
 - `package-lock.json`: exact npm SDK version, registry integrity and compiler version
 

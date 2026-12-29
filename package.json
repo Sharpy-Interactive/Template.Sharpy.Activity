@@ -10,7 +10,8 @@
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json && node scripts/build-worker.mjs",
     "test": "npm run build && node --test tests/*.test.mjs",
     "demo": "npm run build && node scripts/demo.mjs",
-    "preview": "npm run build && node scripts/preview.mjs"
+    "preview": "npm run build && node scripts/preview.mjs",
+    "verify": "node scripts/verify-artifact.mjs"
   },
   "dependencies": {
     "@sharpichka/sdk": "0.7.0"

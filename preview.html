@@ -3,21 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sharpy Activity — local preview</title>
+  <title>Sharpy Activity — artifact preview</title>
   <link rel="stylesheet" href="/preview.css">
-  <script type="importmap">{"imports":{"@sharpichka/sdk/activities":"/sdk/activities.js"}}</script>
 </head>
 <body>
   <main>
-    <p class="badge">LOCAL PREVIEW · NO HOST ACCESS</p>
-    <h1 id="name">Hello counter</h1>
+    <p class="badge">ACTUAL ARTIFACT · LOCAL ONLY</p>
+    <h1 id="name">Activity preview</h1>
     <p id="description"></p>
-    <label for="locale">Language</label>
-    <select id="locale"><option>en</option><option>ru</option><option>uk</option><option>be</option></select>
-    <output id="counter" aria-live="polite">0</output>
-    <div class="actions"><button id="increment">+1</button><button id="reset">Reset</button></div>
+    <div class="actions">
+      <label for="locale">Language</label>
+      <select id="locale"><option>en</option><option>ru</option><option>uk</option><option>be</option></select>
+      <label for="view">View</label>
+      <select id="view"></select>
+    </div>
+    <p id="status" role="status">Loading verified package…</p>
+    <section id="activity" aria-live="polite"></section>
     <p id="error" role="alert"></p>
+    <p><a href="/local">Independent source-only demo</a></p>
   </main>
-  <script type="module" src="/scripts/preview-client.mjs"></script>
+  <script type="module" src="/scripts/worker-preview-client.mjs"></script>
 </body>
 </html>

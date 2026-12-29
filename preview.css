@@ -10,3 +10,9 @@ button { flex: 1; cursor: pointer; }
 #increment { background: #b7a3ff; color: #15111f; border-color: #b7a3ff; font-weight: 700; }
 button:focus-visible, select:focus-visible { outline: 2px solid #c1a8ff; outline-offset: 3px; }
 #error { color: #ffaeb5; }
+.actions { flex-wrap: wrap; align-items: center; }
+a { color: #c1a8ff; }
+.activity-stack { display: grid; gap: .75rem; }
+.activity-row { display: flex; flex-wrap: wrap; gap: .75rem; }
+.activity-stack h2, .activity-stack p { margin: 0; overflow-wrap: anywhere; }
+button:disabled { opacity: .55; cursor: not-allowed; }
