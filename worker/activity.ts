@@ -1,5 +1,6 @@
-import activityWorker, { type ActivityWorkerTransport } from '@sharpichka/sdk/activity-worker';
+import activityWorker, { type ActivityWorkerApp, type ActivityWorkerTransport } from '@sharpichka/sdk/activity-worker';
 import { Counter } from '../src/activity.js';
+import { localCounterProgress, localCounterTarget, localCounterTitle } from '../src/local-achievements.js';
 
 /** The host sends only the protocol's activity/view context and button events. */
 const port: ActivityWorkerTransport = {
@@ -12,17 +13,19 @@ self.addEventListener('message', event => {
 
 const worker = activityWorker;
 const counter = new Counter();
+function render(app: ActivityWorkerApp) {
+  const localGoal = localCounterProgress(counter.value);
+  app.render(worker.view().addHeading('Hello counter')
+    .addText(String(counter.value)).addNode(worker.view('row')
+      .addButton('increment', '+1', counter.value >= 1000).addButton('reset', 'Reset'))
+    .addText('Local demo only · ' + localCounterTitle + ': ' + localGoal.progress + '/' + localCounterTarget +
+      (localGoal.completed ? ' (goal reached)' : '')));
+}
 worker.createApp(port, {
-  onInit(_, app) {
-    app.render(worker.view().addHeading('Hello counter')
-      .addText(String(counter.value)).addNode(worker.view('row')
-        .addButton('increment', '+1').addButton('reset', 'Reset')));
-  },
+  onInit(_, app) { render(app); },
   onPress(id, app) {
     if (id === 'increment') counter.increment();
     else if (id === 'reset') counter.reset();
-    app.render(worker.view().addHeading('Hello counter')
-      .addText(String(counter.value)).addNode(worker.view('row')
-        .addButton('increment', '+1', counter.value >= 1000).addButton('reset', 'Reset')));
+    render(app);
   },
 });

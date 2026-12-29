@@ -1,0 +1,18 @@
+[
+  {
+    "id": "three-presses",
+    "title": {
+      "en": "Three presses",
+      "ru": "Три нажатия",
+      "uk": "Три натискання",
+      "be": "Тры націсканні"
+    },
+    "description": {
+      "en": "Press the local counter three times.",
+      "ru": "Нажмите на локальный счётчик три раза.",
+      "uk": "Натисніть на локальний лічильник тричі.",
+      "be": "Націсніце на лакальны лічыльнік тры разы."
+    },
+    "progress": { "kind": "counter", "target": 3 }
+  }
+]

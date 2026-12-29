@@ -3,6 +3,7 @@ import { readFile, lstat } from 'node:fs/promises';
 import test from 'node:test';
 import activities from '@sharpichka/sdk/activities';
 import { Counter, openActivity } from '../dist/activity.js';
+import { localCounterProgress, localCounterTarget, localCounterTitle } from '../dist/local-achievements.js';
 
 const manifest = JSON.parse(await readFile(new URL('../sharpy.activity.json', import.meta.url), 'utf8'));
 
@@ -46,4 +47,25 @@ test('counter is isolated per instance, limited, and resettable', () => {
   assert.deepEqual(activity.getAchievements(), []);
   assert.throws(() => activities.openManifest({...manifest, requiresAccount:false}), /invalid_activity_manifest/);
   assert.throws(() => activities.openManifest({...manifest, scopes:['activity:launch:guest','achievements:progress:write:self']}), /invalid_activity_manifest/);
+});
+
+test('local-only JSON declaration and TypeScript rule evaluate without awarding durable achievements', () => {
+  assert.equal(localCounterTarget,3);
+  assert.equal(localCounterTitle,'Three presses');
+  assert.deepEqual(localCounterProgress(0),{id:'three-presses',progress:0,completed:false,unlocked:false});
+  assert.deepEqual(localCounterProgress(3),{id:'three-presses',progress:3,completed:true,unlocked:true});
+  assert.equal(localCounterProgress(1000).progress,3);
+  assert.throws(() => localCounterProgress(-1), /invalid_achievement_progress/);
+  assert.deepEqual(activities.openManifest(manifest).getAchievements(),[]);
+  assert.deepEqual(activities.openManifest(manifest).getScopes(), ['activity:launch:guest','activity:launch:account']);
+});
+
+test('npm dependency and lockfile pin published SDK 0.8.0', async () => {
+  const pkg=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8'));
+  const lock=JSON.parse(await readFile(new URL('../package-lock.json',import.meta.url),'utf8'));
+  const sdk=lock.packages['node_modules/@sharpichka/sdk'];
+  assert.equal(pkg.dependencies['@sharpichka/sdk'],'0.8.0');
+  assert.equal(sdk.version,'0.8.0');
+  assert.equal(sdk.resolved,'https://registry.npmjs.org/@sharpichka/sdk/-/sdk-0.8.0.tgz');
+  assert.equal(sdk.integrity,'sha512-1zSW754uy4mzhejYESIFDAu+5o/a9N0BPbXiBqLJYmLJXhbCcOy7puxmIWoBpjhLO2aVt5kpn9/HPQeeCUogmw==');
 });

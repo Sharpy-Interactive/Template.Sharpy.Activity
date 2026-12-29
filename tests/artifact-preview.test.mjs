@@ -57,6 +57,10 @@ test('preview HTTP entry serves only reviewed worker bytes; source demo remains 
   const bytes = Buffer.from(await worker.arrayBuffer());
   assert.equal(createHash('sha256').update(bytes).digest('hex'), inventory.files.find(file => file.path === inventory.entrypoint).sha256);
   assert.match(await (await fetch(base + '/local')).text(), /preview-client.mjs/);
+  const client = await (await fetch(base + '/scripts/worker-preview-client.mjs')).text();
+  assert.match(client, /activityWorker.createViewSession/);
+  assert.match(client, /session.press\(id\)/);
+  assert.equal((await fetch(base + '/sdk/panel-projections.js')).status, 200);
   for (const forbidden of ['/worker/document.html', '/.env', '/package.json', '/node_modules/@sharpichka/sdk/package.json']) {
     assert.equal((await fetch(base + forbidden)).status, 404);
   }

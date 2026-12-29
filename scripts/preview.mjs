@@ -19,6 +19,7 @@ const routes = new Map([
   ['/sdk/core.js', ['node_modules/@sharpichka/sdk/dist/core.js', 'text/javascript; charset=utf-8']],
   ['/sdk/activity-worker.js', ['node_modules/@sharpichka/sdk/dist/activity-worker.js', 'text/javascript; charset=utf-8']],
   ['/sdk/panel-wire.js', ['node_modules/@sharpichka/sdk/dist/panel-wire.js', 'text/javascript; charset=utf-8']],
+  ['/sdk/panel-projections.js', ['node_modules/@sharpichka/sdk/dist/panel-projections.js', 'text/javascript; charset=utf-8']],
   ['/sdk/panel-scopes.js', ['node_modules/@sharpichka/sdk/dist/panel-scopes.js', 'text/javascript; charset=utf-8']],
 ]);
 // Snapshot and verify the exact package before binding. Subsequent source

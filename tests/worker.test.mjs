@@ -4,6 +4,8 @@ import { readFile, lstat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { createContext, Script, runInContext } from 'node:vm';
 import { TextEncoder } from 'node:util';
+import { Worker } from 'node:worker_threads';
+import { once } from 'node:events';
 import activities from '@sharpichka/sdk/activities';
 import activityWorker, { parseActivityWorkerMessage } from '@sharpichka/sdk/activity-worker';
 
@@ -50,9 +52,50 @@ test('classic bundled worker runs the neutral counter without external capabilit
   await event({ kind: 'init', context: { activityId: 'hello-counter', view: 'overview' } });
   await event({ kind: 'event', id: 'increment', action: 'press' });
   await event({ kind: 'event', id: 'increment', action: 'press' });
+  await event({ kind: 'event', id: 'increment', action: 'press' });
   await event({ kind: 'event', id: 'unknown', action: 'press' });
   await event({ kind: 'event', id: 'reset', action: 'press' });
-  assert.equal(sent.length, 4);
+  assert.equal(sent.length, 5);
   assert(sent.every(parseActivityWorkerMessage));
-  assert.deepEqual(sent.map(message => message.view.children[1].text), ['0', '1', '2', '0']);
+  assert.deepEqual(sent.map(message => message.view.children[1].text), ['0', '1', '2', '3', '0']);
+  assert.match(sent[3].view.children[3].text, /Local demo only.*3\/3.*goal reached/);
+  assert.match(sent[4].view.children[3].text, /Local demo only.*0\/3/);
+  assert.doesNotMatch(sent[4].view.children[3].text, /goal reached/);
+});
+
+test('SDK host view session accepts only an initialized reviewed render and currently enabled buttons', () => {
+  const session = activityWorker.createViewSession({ activityId: 'hello-counter', view: 'overview' });
+  assert.deepEqual(session.getInitMessage(), {kind:'init',context:{activityId:'hello-counter',view:'overview'}});
+  const message = {kind:'render',view:{type:'row',children:[
+    {type:'button',id:'increment',label:'+1'}, {type:'button',id:'reset',label:'Reset',disabled:true},
+  ]}};
+  assert.deepEqual(session.receive(message),message.view);
+  assert.deepEqual(session.press('increment'),{kind:'event',id:'increment',action:'press'});
+  assert.equal(session.press('reset'),null);
+  assert.equal(session.press('unknown'),null);
+  assert.equal(session.receive({kind:'scope',scope:'achievements:unlock'}),null);
+  assert.equal(session.isClosed(),true);
+  assert.equal(session.press('increment'),null);
+});
+
+test('real Worker and SDK host session exercise initial render, click and reset', async t => {
+  const script=await readFile(fromRoot(inventory.entrypoint),'utf8');
+  const bridge="const {parentPort}=require('node:worker_threads'); globalThis.self={addEventListener(_,callback){parentPort.on('message', data=>callback({data}))},postMessage:value=>parentPort.postMessage(value)};";
+  const worker=new Worker(bridge+script,{eval:true});
+  t.after(()=>worker.terminate());
+  const session=activityWorker.createViewSession({activityId:'hello-counter',view:'overview'});
+  async function send(message){
+    const waiting=once(worker,'message');
+    worker.postMessage(message);
+    const [raw]=await waiting;
+    const view=session.receive(raw);
+    assert(view);
+    return view;
+  }
+  assert.equal((await send(session.getInitMessage())).children[1].text,'0');
+  assert.equal(session.press('invalid'),null);
+  assert.equal((await send(session.press('increment'))).children[1].text,'1');
+  assert.equal((await send(session.press('reset'))).children[1].text,'0');
+  session.close();
+  assert.equal(session.press('increment'),null);
 });

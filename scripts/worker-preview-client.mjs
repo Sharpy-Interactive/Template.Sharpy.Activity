@@ -1,12 +1,16 @@
 import activities from '/sdk/activities.js';
-import { parseActivityWorkerMessage } from '/sdk/activity-worker.js';
+import activityWorker from '/sdk/activity-worker.js';
 
 const element = id => document.getElementById(id);
 let active = null;
 let generation = 0;
 const close = () => {
   generation++;
-  active?.terminate();
+  if (active) {
+    clearTimeout(active.timer);
+    active.session.close();
+    active.worker.terminate();
+  }
   active = null;
   element('activity').replaceChildren();
 };
@@ -47,27 +51,35 @@ try {
   function launch() {
     close();
     const currentGeneration = generation;
-    const worker = new Worker('/' + activity.getEntrypoint(), { name: activity.getId() });
-    active = worker;
+    const view = element('view').value;
+    if (!activity.getViews().includes(view)) return fail('This view is not declared in the activity manifest.');
+    const session = activityWorker.createViewSession({ activityId: activity.getId(), view });
+    let worker;
+    try { worker = new Worker('/' + activity.getEntrypoint(), { name: activity.getId() }); }
+    catch { session.close(); return fail('Worker could not be started.'); }
+    const running = { worker, session, timer: null };
+    active = running;
     element('error').textContent = '';
     element('status').textContent = 'Waiting for first render…';
     let renderRevision = 0;
-    const current = () => currentGeneration === generation && active === worker;
-    const timer = setTimeout(() => { if (current() && !renderRevision) fail('Worker did not render within 5 seconds.'); }, 5000);
+    const current = () => currentGeneration === generation && active === running;
+    running.timer = setTimeout(() => { if (current() && !renderRevision) fail('Worker did not render within 5 seconds.'); }, 5000);
     worker.addEventListener('error', () => { if (current()) fail('Worker execution failed.'); });
     worker.addEventListener('messageerror', () => { if (current()) fail('Worker message could not be decoded.'); });
     worker.addEventListener('message', event => {
       if (!current()) return;
-      const message = parseActivityWorkerMessage(event.data);
-      if (!message) return fail('Worker sent a message outside the supported protocol.');
-      clearTimeout(timer);
+      const view = session.receive(event.data);
+      if (!view) return fail('Worker sent a message outside the supported protocol.');
+      clearTimeout(running.timer);
       element('status').textContent = 'Running verified artifact';
       const revision = ++renderRevision;
-      element('activity').replaceChildren(buildNode(message.view, id => {
-        if (current() && revision === renderRevision) worker.postMessage({ kind: 'event', id, action: 'press' });
+      element('activity').replaceChildren(buildNode(view, id => {
+        if (!current() || revision !== renderRevision) return;
+        const event = session.press(id);
+        if (event) worker.postMessage(event);
       }));
     });
-    worker.postMessage({ kind: 'init', context: { activityId: activity.getId(), view: element('view').value } });
+    worker.postMessage(session.getInitMessage());
   }
   element('locale').addEventListener('change', metadata);
   element('view').addEventListener('change', launch);

@@ -12,13 +12,14 @@ const manifest = JSON.parse(await readFile(new URL('../sharpy.activity.json', im
 if (activities.openManifest(manifest).getEntrypoint() !== entrypoint) throw Error('worker entrypoint mismatch');
 
 const allowed = new Set([
-  'worker/activity.ts', 'src/activity.ts',
+  'worker/activity.ts', 'src/activity.ts', 'src/local-achievements.ts', 'src/local-achievements.json',
   'node_modules/@sharpichka/sdk/dist/activities.js',
   'node_modules/@sharpichka/sdk/dist/activity-scopes.js',
   'node_modules/@sharpichka/sdk/dist/achievements.js',
   'node_modules/@sharpichka/sdk/dist/activity-worker.js',
   'node_modules/@sharpichka/sdk/dist/core.js',
   'node_modules/@sharpichka/sdk/dist/panel-wire.js',
+  'node_modules/@sharpichka/sdk/dist/panel-projections.js',
   'node_modules/@sharpichka/sdk/dist/panel-scopes.js',
 ]);
 const result = await build({
