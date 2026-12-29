@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "hello-counter",
   "name": {
     "ru": "Счётчик",
@@ -17,6 +17,6 @@
   "entrypoint": "dist/worker/activity.js",
   "views": ["overview", "counter"],
   "immersiveViews": ["counter"],
-  "requiresAccount": false,
+  "scopes": ["activity:launch:guest", "activity:launch:account"],
   "availability": { "kind": "permanent" }
 }

@@ -94,6 +94,380 @@
     return cloned;
   }
 
+  // node_modules/@sharpichka/sdk/dist/activity-scopes.js
+  var ACTIVITY_LAUNCH_SCOPES = Object.freeze(["activity:launch:guest", "activity:launch:account"]);
+  var ACHIEVEMENT_SCOPES = Object.freeze([
+    "achievements:definitions:read:activity",
+    "achievements:definitions:create:activity",
+    "achievements:progress:read:self",
+    "achievements:progress:write:self",
+    "achievements:progress:read:authorized",
+    "achievements:progress:write:authorized",
+    "achievements:unlock",
+    "achievements:grant",
+    "achievements:revoke"
+  ]);
+  var ACTIVITY_SCOPES = Object.freeze([...ACTIVITY_LAUNCH_SCOPES, ...ACHIEVEMENT_SCOPES]);
+  var SENSITIVE_ACTIVITY_SCOPES = Object.freeze([
+    "achievements:definitions:create:activity",
+    "achievements:progress:write:self",
+    "achievements:progress:read:authorized",
+    "achievements:progress:write:authorized",
+    "achievements:unlock",
+    "achievements:grant",
+    "achievements:revoke"
+  ]);
+  function isAchievementScope(value) {
+    return typeof value === "string" && ACHIEVEMENT_SCOPES.some((scope) => scope === value);
+  }
+  function isActivityScope(value) {
+    return typeof value === "string" && ACTIVITY_SCOPES.some((scope) => scope === value);
+  }
+  function guestSafe(scope) {
+    return scope === "activity:launch:guest" || scope === "achievements:definitions:read:activity";
+  }
+  function parseActivityScopes(input) {
+    if (!Array.isArray(input) || input.length < 1 || input.length > ACTIVITY_SCOPES.length || !Array.from(input).every(isActivityScope) || new Set(input).size !== input.length)
+      return null;
+    const scopes = Array.from(input);
+    if (!scopes.some((scope) => ACTIVITY_LAUNCH_SCOPES.some((launch) => launch === scope)) || !scopes.includes("activity:launch:account") && scopes.some((scope) => !guestSafe(scope)))
+      return null;
+    return Object.freeze(scopes);
+  }
+  function parseActivityScopeJustifications(input, scopes) {
+    const required = SENSITIVE_ACTIVITY_SCOPES.filter((scope) => scopes.includes(scope));
+    if (input === void 0)
+      return required.length ? null : Object.freeze({});
+    const value = record(input);
+    if (!required.length || !value || Object.keys(value).length !== required.length || !required.every((scope) => Object.hasOwn(value, scope)))
+      return null;
+    const result = {};
+    for (const scope of required) {
+      const item = value[scope];
+      if (typeof item !== "string" || item.length > 500 || !item || item !== item.trim() || /[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(item))
+        return null;
+      result[scope] = item.trim();
+    }
+    return Object.freeze(result);
+  }
+  function effectiveActivityScopes(input, mode) {
+    const scopes = parseActivityScopes(input);
+    if (!scopes || mode !== "guest" && mode !== "account" || !scopes.includes(mode === "guest" ? "activity:launch:guest" : "activity:launch:account"))
+      return Object.freeze([]);
+    return Object.freeze(scopes.filter((scope) => mode === "guest" ? guestSafe(scope) : scope !== "activity:launch:guest"));
+  }
+
+  // node_modules/@sharpichka/sdk/dist/achievements.js
+  function isActivityAchievementIcon(input) {
+    return typeof input === "string" && input.length <= 240 && input.split("/").length <= 8 && /^(?:[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.(?:png|jpe?g|webp)$/i.test(input) && !/\s/.test(input);
+  }
+  var AchievementCapabilityError = class extends Error {
+    capability;
+    constructor(capability) {
+      super("achievement_capability_unavailable");
+      this.capability = capability;
+      this.name = "AchievementCapabilityError";
+    }
+  };
+  function text(value, maximum) {
+    const valid = (item) => boundedText(item, maximum, 1) && item.trim().length > 0 && !/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(item);
+    if (valid(value))
+      return value.trim();
+    const localized = record(value);
+    if (!localized || !exact(localized, ["en"], LOCALES.filter((locale) => locale !== "en")) || !Object.values(localized).every(valid))
+      throw new TypeError("invalid_achievement_text");
+    const result = { en: localized["en"].trim() };
+    for (const locale of LOCALES) {
+      if (locale !== "en" && valid(localized[locale]))
+        result[locale] = localized[locale].trim();
+    }
+    return Object.freeze(result);
+  }
+  function localizeAchievementText(value, locale) {
+    return typeof value === "string" ? value : value[locale] ?? value.en;
+  }
+  function progressDefinition(value) {
+    const item = record(value);
+    if (!item || !exact(item, ["kind", "target"]))
+      throw new TypeError("invalid_achievement_progress");
+    const kind = item["kind"];
+    const target = item["target"];
+    if (kind !== "counter" && kind !== "threshold" || typeof target !== "number" || !Number.isFinite(target) || target <= 0 || target > Number.MAX_SAFE_INTEGER || kind === "counter" && !Number.isSafeInteger(target))
+      throw new RangeError("invalid_achievement_target");
+    return Object.freeze({ kind, target });
+  }
+  function defineAchievement(definition) {
+    const item = record(definition);
+    if (!item || !exact(item, ["id", "title", "description", "progress"], ["icon", "hidden"]) || !isSlug(item["id"]) || Object.hasOwn(item, "icon") && !isSlug(item["icon"]) && !isActivityAchievementIcon(item["icon"]) || Object.hasOwn(item, "hidden") && typeof item["hidden"] !== "boolean")
+      throw new TypeError("invalid_achievement_definition");
+    return Object.freeze({
+      id: definition.id,
+      title: text(item["title"], 120),
+      description: text(item["description"], 1e3),
+      progress: progressDefinition(item["progress"]),
+      ...definition.icon !== void 0 ? { icon: definition.icon } : {},
+      ...definition.hidden !== void 0 ? { hidden: definition.hidden } : {}
+    });
+  }
+  function defineActivityAchievement(definition) {
+    const validated = defineAchievement(definition);
+    const canonicalText = (value) => typeof value === "string" ? value === value.trim() : Object.values(value).every((item) => item === item.trim());
+    if (!canonicalText(definition.title) || !canonicalText(definition.description))
+      throw new TypeError("invalid_achievement_text");
+    if (validated.icon !== void 0 && !isActivityAchievementIcon(validated.icon))
+      throw new TypeError("invalid_activity_achievement_icon");
+    return validated;
+  }
+  var AchievementBuilder = class {
+    id;
+    name;
+    details;
+    rule;
+    asset;
+    concealed;
+    constructor(id) {
+      this.id = id;
+      if (!isSlug(id))
+        throw new TypeError("invalid_achievement_id");
+    }
+    title(value) {
+      this.name = text(value, 120);
+      return this;
+    }
+    description(value) {
+      this.details = text(value, 1e3);
+      return this;
+    }
+    counter(target) {
+      this.rule = progressDefinition({ kind: "counter", target });
+      return this;
+    }
+    threshold(target) {
+      this.rule = progressDefinition({ kind: "threshold", target });
+      return this;
+    }
+    icon(value) {
+      if (!isSlug(value) && !isActivityAchievementIcon(value))
+        throw new TypeError("invalid_achievement_icon");
+      this.asset = value;
+      return this;
+    }
+    hidden(value = true) {
+      this.concealed = value;
+      return this;
+    }
+    build() {
+      if (this.name === void 0 || this.details === void 0 || this.rule === void 0)
+        throw new TypeError("incomplete_achievement_definition");
+      return defineAchievement({
+        id: this.id,
+        title: this.name,
+        description: this.details,
+        progress: this.rule,
+        ...this.asset === void 0 ? {} : { icon: this.asset },
+        ...this.concealed === void 0 ? {} : { hidden: this.concealed }
+      });
+    }
+  };
+  function checkedProgress(value, rule) {
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > rule.target || rule.kind === "counter" && !Number.isSafeInteger(value))
+      throw new RangeError("invalid_achievement_progress");
+    return value;
+  }
+  function checkedState(value, rule) {
+    const data = record(value);
+    if (!data || !exact(data, ["progress", "unlocked", "unlockedAt"]) || typeof data["unlocked"] !== "boolean" || (data["unlocked"] ? !utcTime(data["unlockedAt"]) : data["unlockedAt"] !== null))
+      throw new TypeError("invalid_achievement_state");
+    return Object.freeze({
+      progress: checkedProgress(data["progress"], rule),
+      unlocked: data["unlocked"],
+      unlockedAt: data["unlockedAt"]
+    });
+  }
+  function checkedOperationId(value) {
+    if (typeof value !== "string" || value.length < 1 || value.length > 128 || !/^[a-zA-Z0-9._:-]+$/.test(value))
+      throw new TypeError("invalid_achievement_operation_id");
+    return value;
+  }
+  function createAchievementCatalog(definitions) {
+    if (!Array.isArray(definitions) || definitions.length > 1e4)
+      throw new RangeError("invalid_achievement_catalog");
+    const entries = /* @__PURE__ */ new Map();
+    for (const item of definitions) {
+      const definition = defineAchievement(item);
+      if (entries.has(definition.id))
+        throw new TypeError("duplicate_achievement_id");
+      entries.set(definition.id, definition);
+    }
+    const list = Object.freeze([...entries.values()]);
+    function getDefinition(id) {
+      const definition = entries.get(id);
+      if (!definition)
+        throw new RangeError("unknown_achievement_id");
+      return definition;
+    }
+    function read(adapter) {
+      if (typeof adapter?.getState !== "function")
+        throw new TypeError("achievement_read_adapter_required");
+      async function getAchievement(id) {
+        const definition = getDefinition(id);
+        const state = checkedState(await adapter.getState(id), definition.progress);
+        return Object.freeze({ definition, state });
+      }
+      return Object.freeze({
+        getAchievement,
+        async getProgress(id) {
+          return (await getAchievement(id)).state.progress;
+        },
+        async isUnlocked(id) {
+          return (await getAchievement(id)).state.unlocked;
+        }
+      });
+    }
+    return Object.freeze({ getDefinition, list: () => list, read });
+  }
+  function checkedId(value) {
+    if (!isSlug(value))
+      throw new TypeError("invalid_achievement_id");
+    return value;
+  }
+  function checkedRevision(value) {
+    if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0)
+      throw new RangeError("invalid_achievement_revision");
+    return value;
+  }
+  function checkedReference(value) {
+    if (typeof value !== "string" || value.length < 1 || value.length > 512 || !/^[a-zA-Z0-9._:-]+$/.test(value)) {
+      throw new TypeError("invalid_achievement_reference");
+    }
+    return value;
+  }
+  function checkedSubject(value) {
+    const subject = record(value);
+    if (subject?.["kind"] === "self" && exact(subject, ["kind"]))
+      return Object.freeze({ kind: "self" });
+    if (subject?.["kind"] === "authorized" && exact(subject, ["kind", "reference"])) {
+      return Object.freeze({ kind: "authorized", reference: checkedReference(subject["reference"]) });
+    }
+    throw new TypeError("invalid_achievement_subject");
+  }
+  function checkedEvidence(value) {
+    const evidence = record(value);
+    if (!evidence || !exact(evidence, ["receipt"]))
+      throw new TypeError("invalid_achievement_evidence");
+    return Object.freeze({ receipt: checkedReference(evidence["receipt"]) });
+  }
+  function checkedScopedDefinition(value, id) {
+    const item = record(value);
+    if (!item || !exact(item, ["definition", "revision"])) {
+      throw new TypeError("invalid_achievement_definition_state");
+    }
+    const definition = defineActivityAchievement(item["definition"]);
+    if (id !== void 0 && definition.id !== id)
+      throw new TypeError("invalid_achievement_definition_id");
+    return Object.freeze({ definition, revision: checkedRevision(item["revision"]) });
+  }
+  function checkedScopedProgress(value, increment = false) {
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > Number.MAX_SAFE_INTEGER || increment && value <= 0)
+      throw new RangeError("invalid_achievement_progress");
+    return value;
+  }
+  function checkedScopedState(value) {
+    const item = record(value);
+    if (!item || !exact(item, ["progress", "unlocked", "unlockedAt"]) || typeof item["unlocked"] !== "boolean" || (item["unlocked"] ? !utcTime(item["unlockedAt"]) : item["unlockedAt"] !== null))
+      throw new TypeError("invalid_achievement_state");
+    return Object.freeze({ progress: checkedScopedProgress(item["progress"]), unlocked: item["unlocked"], unlockedAt: item["unlockedAt"] });
+  }
+  function connectScopedAchievementHost(adapter) {
+    if (typeof adapter?.effectiveScopes !== "function")
+      throw new TypeError("achievement_scoped_adapter_required");
+    function authorize(scope) {
+      const scopes = adapter.effectiveScopes();
+      if (!Array.isArray(scopes) || !Array.from(scopes).every(isAchievementScope) || new Set(scopes).size !== scopes.length || !scopes.includes(scope))
+        throw new AchievementCapabilityError(scope);
+    }
+    function missing(scope) {
+      throw new AchievementCapabilityError(scope);
+    }
+    function progressScope(subject, write) {
+      return write ? subject.kind === "self" ? "achievements:progress:write:self" : "achievements:progress:write:authorized" : subject.kind === "self" ? "achievements:progress:read:self" : "achievements:progress:read:authorized";
+    }
+    async function getDefinition(id) {
+      const scope = "achievements:definitions:read:activity";
+      authorize(scope);
+      const checked = checkedId(id);
+      return checkedScopedDefinition(await (adapter.getDefinition ? adapter.getDefinition(checked) : missing(scope)), checked);
+    }
+    async function listDefinitions(limit = 50, cursor = null) {
+      const scope = "achievements:definitions:read:activity";
+      authorize(scope);
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100)
+        throw new RangeError("invalid_achievement_limit");
+      const page = record(await (adapter.listDefinitions ? adapter.listDefinitions(limit, cursor === null ? null : checkedReference(cursor)) : missing(scope)));
+      if (!page || !exact(page, ["items", "nextCursor"]) || !Array.isArray(page["items"]) || page["items"].length > limit) {
+        throw new TypeError("invalid_achievement_page");
+      }
+      const items = Array.from(page["items"]).map((item) => checkedScopedDefinition(item));
+      if (new Set(items.map((item) => item.definition.id)).size !== items.length)
+        throw new TypeError("duplicate_achievement_id");
+      return Object.freeze({ items: Object.freeze(items), nextCursor: page["nextCursor"] === null ? null : checkedReference(page["nextCursor"]) });
+    }
+    async function createDefinition(definition, operationId) {
+      const scope = "achievements:definitions:create:activity";
+      authorize(scope);
+      const checked = defineActivityAchievement(definition);
+      return checkedScopedDefinition(await (adapter.createDefinition ? adapter.createDefinition(checked, checkedOperationId(operationId)) : missing(scope)), checked.id);
+    }
+    async function getState(id, subject = { kind: "self" }) {
+      const target = checkedSubject(subject), scope = progressScope(target, false);
+      authorize(scope);
+      return checkedScopedState(await (adapter.getState ? adapter.getState(checkedId(id), target) : missing(scope)));
+    }
+    async function setProgress(id, subject, value, operationId) {
+      const target = checkedSubject(subject), scope = progressScope(target, true);
+      authorize(scope);
+      return checkedScopedState(await (adapter.setProgress ? adapter.setProgress(checkedId(id), target, checkedScopedProgress(value), checkedOperationId(operationId)) : missing(scope)));
+    }
+    async function increment(id, subject, amount, operationId) {
+      const target = checkedSubject(subject), scope = progressScope(target, true);
+      authorize(scope);
+      return checkedScopedState(await (adapter.increment ? adapter.increment(checkedId(id), target, checkedScopedProgress(amount, true), checkedOperationId(operationId)) : missing(scope)));
+    }
+    async function changeAward(scope, method, id, subject, evidence, operationId) {
+      const target = checkedSubject(subject);
+      authorize(scope);
+      if (target.kind === "authorized")
+        authorize("achievements:progress:write:authorized");
+      const action = adapter[method];
+      if (!action)
+        return missing(scope);
+      const state = checkedScopedState(await action.call(adapter, checkedId(id), target, checkedEvidence(evidence), checkedOperationId(operationId)));
+      if (state.unlocked !== (method !== "revoke"))
+        throw new TypeError("invalid_achievement_award_result");
+      return state;
+    }
+    return Object.freeze({
+      getDefinition,
+      listDefinitions,
+      createDefinition,
+      getState,
+      setProgress,
+      increment,
+      unlock: (id, subject, evidence, operationId) => changeAward("achievements:unlock", "unlock", id, subject, evidence, operationId),
+      grant: (id, subject, evidence, operationId) => changeAward("achievements:grant", "grant", id, subject, evidence, operationId),
+      revoke: (id, subject, evidence, operationId) => changeAward("achievements:revoke", "revoke", id, subject, evidence, operationId)
+    });
+  }
+  var achievements = Object.freeze({
+    define: defineAchievement,
+    newAchievement: (id) => new AchievementBuilder(id),
+    catalog: createAchievementCatalog,
+    localize: localizeAchievementText,
+    scopes: ACHIEVEMENT_SCOPES,
+    connectHost: connectScopedAchievementHost
+  });
+  var sharpy = Object.freeze({ achievements });
+
   // node_modules/@sharpichka/sdk/dist/panel-wire.js
   var encoder = new TextEncoder();
   var idPattern = /^[a-zA-Z0-9_-]{1,64}$/;
@@ -242,11 +616,11 @@
         throw new TypeError("invalid_activity_layout");
       this.#layout = layout;
     }
-    addHeading(text) {
-      return this.addNode({ type: "heading", text });
+    addHeading(text2) {
+      return this.addNode({ type: "heading", text: text2 });
     }
-    addText(text) {
-      return this.addNode({ type: "text", text });
+    addText(text2) {
+      return this.addNode({ type: "text", text: text2 });
     }
     addButton(id, label, disabled = false) {
       return this.addNode({ type: "button", id, label, ...disabled ? { disabled } : {} });
@@ -355,29 +729,35 @@
 
   // node_modules/@sharpichka/sdk/dist/activities.js
   var ACTIVITY_MANIFEST_PATH = "sharpy.activity.json";
-  function parseActivityManifest(input) {
-    const value = record(input);
-    if (!value || !exact(value, [
-      "schemaVersion",
-      "id",
-      "name",
-      "description",
-      "sdkVersion",
-      "entrypoint",
-      "views",
-      "requiresAccount",
-      "availability"
-    ], ["immersiveViews", "network"]) || value["schemaVersion"] !== 1 || value["sdkVersion"] !== SDK_VERSION || !isSlug(value["id"]) || typeof value["requiresAccount"] !== "boolean")
+  var ACTIVITY_ACHIEVEMENT_LIMIT = 100;
+  function parseActivityAchievements(input) {
+    if (!Array.isArray(input) || input.length < 1 || input.length > ACTIVITY_ACHIEVEMENT_LIMIT)
+      return null;
+    const result = [];
+    try {
+      for (const raw of Array.from(input)) {
+        const definition = defineActivityAchievement(raw);
+        if (result.some((entry) => entry.id === definition.id))
+          return null;
+        result.push(definition);
+      }
+    } catch {
+      return null;
+    }
+    return Object.freeze(result);
+  }
+  function parseMetadata(value) {
+    if (value["sdkVersion"] !== SDK_VERSION || !isSlug(value["id"]))
       return null;
     const name = localeText(value["name"], 100);
     const description = localeText(value["description"], 1e3);
     const path = value["entrypoint"];
     if (!name || !description || typeof path !== "string" || path.length > 240 || !/^(?:[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.(?:js|mjs)$/.test(path) || /\s/.test(path) || path.split("/").length > 8)
       return null;
-    function views(input2, min) {
-      if (!Array.isArray(input2) || input2.length < min || input2.length > 32 || !Array.from(input2).every(isSlug) || new Set(input2).size !== input2.length)
+    function views(input, min) {
+      if (!Array.isArray(input) || input.length < min || input.length > 32 || !Array.from(input).every(isSlug) || new Set(input).size !== input.length)
         return null;
-      return [...input2];
+      return [...input];
     }
     const allowedViews = views(value["views"], 1);
     const immersiveViews = value["immersiveViews"] === void 0 ? void 0 : views(value["immersiveViews"], 0);
@@ -395,7 +775,6 @@
     } else
       return null;
     return {
-      schemaVersion: 1,
       id: value["id"],
       name,
       description,
@@ -403,13 +782,43 @@
       entrypoint: path,
       views: allowedViews,
       ...immersiveViews ? { immersiveViews } : {},
-      requiresAccount: value["requiresAccount"],
       availability,
       ...network ? { network } : {}
     };
   }
+  var metadataKeys = ["schemaVersion", "id", "name", "description", "sdkVersion", "entrypoint", "views", "availability"];
+  var optionalMetadataKeys = ["immersiveViews", "network"];
+  function parseActivityManifest(input) {
+    const value = record(input);
+    if (!value || value["schemaVersion"] !== 2 || !exact(value, [...metadataKeys, "scopes"], [...optionalMetadataKeys, "scopeJustifications", "achievements"]))
+      return null;
+    const metadata = parseMetadata(value);
+    const scopes = parseActivityScopes(value["scopes"]);
+    if (!metadata || !scopes || Object.hasOwn(value, "scopeJustifications") && value["scopeJustifications"] === void 0)
+      return null;
+    const justifications = parseActivityScopeJustifications(value["scopeJustifications"], scopes);
+    if (!justifications)
+      return null;
+    const achievements2 = Object.hasOwn(value, "achievements") ? parseActivityAchievements(value["achievements"]) : void 0;
+    if (achievements2 === null || achievements2 && !scopes.includes("achievements:definitions:create:activity"))
+      return null;
+    return {
+      schemaVersion: 2,
+      ...metadata,
+      scopes,
+      ...Object.hasOwn(value, "scopeJustifications") ? { scopeJustifications: justifications } : {},
+      ...achievements2 ? { achievements: achievements2 } : {}
+    };
+  }
+  function readReviewedLegacyManifest(input) {
+    const value = record(input);
+    if (!value || value["schemaVersion"] !== 1 || !exact(value, [...metadataKeys, "requiresAccount"], optionalMetadataKeys) || typeof value["requiresAccount"] !== "boolean")
+      return null;
+    const metadata = parseMetadata(value);
+    return metadata ? { schemaVersion: 1, ...metadata, requiresAccount: value["requiresAccount"] } : null;
+  }
   function isActivityAvailable(manifest, account, now = Date.now()) {
-    if (manifest.requiresAccount && !account)
+    if (!effectiveActivityScopes(manifest.scopes, account ? "account" : "guest").length)
       return false;
     const availability = manifest.availability;
     return availability.kind === "permanent" || Date.parse(availability.startsAt) <= now && now < Date.parse(availability.endsAt);
@@ -448,8 +857,19 @@
     getImmersiveViews() {
       return [...this.#manifest.immersiveViews ?? []];
     }
-    requiresAccount() {
-      return this.#manifest.requiresAccount;
+    getScopes() {
+      return [...this.#manifest.scopes];
+    }
+    getScopeJustifications() {
+      return { ...this.#manifest.scopeJustifications };
+    }
+    /** These definitions are frozen and only proposal metadata until reviewed. */
+    getAchievements() {
+      return [...this.#manifest.achievements ?? []];
+    }
+    /** Declaration-derived upper bound only; reviewed grants are host policy. */
+    getEffectiveScopes(mode) {
+      return effectiveActivityScopes(this.#manifest.scopes, mode);
     }
     /** A defensive copy of the proposed allowlist; no network capability implied. */
     getNetwork() {
@@ -462,7 +882,7 @@
     isAvailable(account, now = Date.now()) {
       return isActivityAvailable(this.#manifest, account, now);
     }
-    /** Exact v1 wire schema. Return a fresh copy; no class instance crosses the network. */
+    /** Exact v2 wire schema. Return a fresh copy; no class instance crosses the network. */
     toJSON() {
       const value = this.#manifest;
       return {
@@ -471,6 +891,14 @@
         description: { ...value.description },
         views: [...value.views],
         ...value.immersiveViews ? { immersiveViews: [...value.immersiveViews] } : {},
+        scopes: [...value.scopes],
+        ...value.scopeJustifications ? { scopeJustifications: { ...value.scopeJustifications } } : {},
+        ...value.achievements ? { achievements: value.achievements.map((definition) => ({
+          ...definition,
+          title: typeof definition.title === "string" ? definition.title : { ...definition.title },
+          description: typeof definition.description === "string" ? definition.description : { ...definition.description },
+          progress: { ...definition.progress }
+        })) } : {},
         availability: { ...value.availability },
         ...value.network ? { network: copyNetwork(value.network) } : {}
       };
@@ -480,11 +908,11 @@
     #manifest;
     constructor(id) {
       this.#manifest = {
-        schemaVersion: 1,
+        schemaVersion: 2,
         sdkVersion: SDK_VERSION,
         id,
         views: ["overview"],
-        requiresAccount: true,
+        scopes: ["activity:launch:account"],
         availability: { kind: "permanent" }
       };
     }
@@ -519,8 +947,33 @@
       delete this.#manifest.network;
       return this;
     }
-    setRequiresAccount(required) {
-      this.#manifest.requiresAccount = required;
+    setScopes(scopes) {
+      const parsed = parseActivityScopes(scopes);
+      if (!parsed)
+        throw new Error("invalid_activity_scopes");
+      this.#manifest.scopes = parsed;
+      return this;
+    }
+    setScopeJustifications(justifications) {
+      const value = record(justifications);
+      if (!value)
+        throw new Error("invalid_activity_scope_justifications");
+      this.#manifest.scopeJustifications = { ...justifications };
+      return this;
+    }
+    setAchievements(definitions) {
+      const parsed = parseActivityAchievements(definitions);
+      if (!parsed)
+        throw new Error("invalid_activity_achievements");
+      this.#manifest.achievements = parsed;
+      return this;
+    }
+    clearAchievements() {
+      delete this.#manifest.achievements;
+      return this;
+    }
+    clearScopeJustifications() {
+      delete this.#manifest.scopeJustifications;
       return this;
     }
     setPermanent() {
@@ -537,6 +990,9 @@
   };
   var ActivitiesService = class {
     worker = activityWorker;
+    scopes = ACTIVITY_SCOPES;
+    sensitiveScopes = SENSITIVE_ACTIVITY_SCOPES;
+    getEffectiveScopes = effectiveActivityScopes;
     isAvailable = isActivityAvailable;
     getManifestPath() {
       return ACTIVITY_MANIFEST_PATH;
@@ -551,11 +1007,13 @@
         return null;
       }
     }
+    /** The trusted host must ensure this is an already-reviewed immutable v1 record. */
+    readReviewedLegacyManifest = readReviewedLegacyManifest;
     newActivity(id) {
       return new ActivityBuilder(id);
     }
   };
-  var sharpy = Object.freeze({ activities: Object.freeze(new ActivitiesService()) });
+  var sharpy2 = Object.freeze({ activities: Object.freeze(new ActivitiesService()) });
 
   // src/activity.ts
   var Counter = class {
@@ -580,7 +1038,7 @@
   self.addEventListener("message", (event) => {
     if ("data" in event) port.onmessage?.({ data: event.data });
   });
-  var worker = sharpy.activities.worker;
+  var worker = sharpy2.activities.worker;
   var counter = new Counter();
   worker.createApp(port, {
     onInit(_, app) {

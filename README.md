@@ -6,7 +6,7 @@ Choose **Use this template** or **Fork** and clone your own copy. The example is
 
 ## Build and preview
 
-Requires Node.js 22+, npm and Git (for cloning). The [public SDK](https://www.npmjs.com/package/@sharpichka/sdk) is pinned to version `0.5.0` in the npm lockfile; no GitHub credentials or SDK source builds are required.
+Requires Node.js 22+, npm and Git (for cloning). The [public SDK](https://www.npmjs.com/package/@sharpichka/sdk) is pinned to version `0.6.0` in the npm lockfile; no GitHub credentials or SDK source builds are required.
 
 ```sh
 npm ci
@@ -19,7 +19,8 @@ The last command serves a local-only preview at `http://127.0.0.1:4173`. Open it
 
 ## Define your activity
 
-- Edit root `sharpy.activity.json`: unique lowercase ID, name and description in all four locales (ru/en/uk/be), SDK version 1, allowed views (must include overview), optional immersive views, account requirement and permanent or seasonal availability.
+- Edit root `sharpy.activity.json`: unique lowercase ID, name and description in all four locales (ru/en/uk/be), SDK version 1, allowed views (must include overview), optional immersive views, manifest schemaVersion 2, launch scopes and permanent or seasonal availability.
+- The example declares only `activity:launch:guest` and `activity:launch:account`, so both guests and signed-in accounts may use the local counter. No achievement, identity or network scope is requested. Fresh manifests use `scopes`, not `requiresAccount`; sensitive achievement scopes require exact `scopeJustifications` and separately reviewed host authority. Declaring a scope does not grant access.
 - `entrypoint` names a regular built JavaScript file inside this repository; URLs, traversal and symlinks are not allowed.
 - Change `src/activity.ts`, `worker/activity.ts` and preview assets. Run the tests and commit the updated source, both manifests, `dist/activity.js`, and the bundled `dist/worker/activity.js` so reviewers can verify the exact immutable Git revision. The checked-in build is intentionally small and reproducible; the local preview resolves the installed SDK from the immutable dependency.
 - Review the [SDK wiki](https://github.com/Sharpy-Interactive/App.Sharpy.SDK/wiki) before changing the version pin.

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, lstat } from 'node:fs/promises';
 import test from 'node:test';
+import { sharpy } from '@sharpichka/sdk/activities';
 import { Counter, openActivity } from '../dist/activity.js';
 
 const manifest = JSON.parse(await readFile(new URL('../sharpy.activity.json', import.meta.url), 'utf8'));
@@ -32,4 +33,17 @@ test('counter is isolated per instance, limited, and resettable', () => {
   assert.equal(another.value, 0);
   first.reset();
   assert.equal(first.value, 0);
+});
+
+ test('v2 launch scopes authorize either launch mode without requesting privileged operations', () => {
+  const activity = sharpy.activities.openManifest(manifest);
+  assert.equal(manifest.schemaVersion, 2);
+  assert(!Object.hasOwn(manifest, 'requiresAccount'));
+  assert.deepEqual(activity.getEffectiveScopes('guest'), ['activity:launch:guest']);
+  assert.deepEqual(activity.getEffectiveScopes('account'), ['activity:launch:account']);
+  assert.equal(activity.isAvailable(false), true);
+  assert.equal(activity.isAvailable(true), true);
+  assert.deepEqual(activity.getAchievements(), []);
+  assert.throws(() => sharpy.activities.openManifest({...manifest, requiresAccount:false}), /invalid_activity_manifest/);
+  assert.throws(() => sharpy.activities.openManifest({...manifest, scopes:['activity:launch:guest','achievements:progress:write:self']}), /invalid_activity_manifest/);
 });

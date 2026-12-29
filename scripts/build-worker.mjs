@@ -13,6 +13,8 @@ if (sharpy.activities.openManifest(manifest).getEntrypoint() !== entrypoint) thr
 const allowed = new Set([
   'worker/activity.ts', 'src/activity.ts',
   'node_modules/@sharpichka/sdk/dist/activities.js',
+  'node_modules/@sharpichka/sdk/dist/activity-scopes.js',
+  'node_modules/@sharpichka/sdk/dist/achievements.js',
   'node_modules/@sharpichka/sdk/dist/activity-worker.js',
   'node_modules/@sharpichka/sdk/dist/core.js',
   'node_modules/@sharpichka/sdk/dist/panel-wire.js',
