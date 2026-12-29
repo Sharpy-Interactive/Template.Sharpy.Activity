@@ -11,6 +11,9 @@ const routes = new Map([
   ['/sharpy.activity.json', ['sharpy.activity.json', 'application/json; charset=utf-8']],
   ['/sdk/activities.js', ['node_modules/@sharpichka/sdk/dist/activities.js', 'text/javascript; charset=utf-8']],
   ['/sdk/core.js', ['node_modules/@sharpichka/sdk/dist/core.js', 'text/javascript; charset=utf-8']],
+  ['/sdk/activity-worker.js', ['node_modules/@sharpichka/sdk/dist/activity-worker.js', 'text/javascript; charset=utf-8']],
+  ['/sdk/panel-wire.js', ['node_modules/@sharpichka/sdk/dist/panel-wire.js', 'text/javascript; charset=utf-8']],
+  ['/sdk/panel-scopes.js', ['node_modules/@sharpichka/sdk/dist/panel-scopes.js', 'text/javascript; charset=utf-8']],
 ]);
 const server = createServer(async (request, response) => {
   if (!['GET','HEAD'].includes(request.method ?? '') || !routes.has(request.url ?? '')) {

@@ -12,9 +12,9 @@ test('real SDK validates four localized manifest entries and committed JS entryp
     assert.equal(activity.description, manifest.description[locale]);
     assert.deepEqual(activity.views, ['overview','counter']);
     assert.equal(activity.available, true);
-    assert.equal(activity.entrypoint, 'dist/activity.js');
+    assert.equal(activity.entrypoint, 'dist/worker/activity.js');
   }
-  assert.equal((await lstat(new URL('../dist/activity.js', import.meta.url))).isFile(), true);
+  assert.equal((await lstat(new URL('../dist/worker/activity.js', import.meta.url))).isFile(), true);
 });
 
 test('real SDK rejects unsafe or incomplete imported metadata', () => {

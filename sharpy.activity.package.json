@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "document": "worker/document.html",
+  "entrypoint": "dist/worker/activity.js",
+  "runtime": {
+    "kind": "hosted-worker-v1"
+  },
+  "files": [
+    {
+      "path": "dist/worker/activity.js",
+      "mime": "text/javascript",
+      "size": 21966,
+      "sha256": "d46f4eb9439a7bb6cfc83ace1b81dd8984ed316f28262ef0410eaf13d158435f"
+    },
+    {
+      "path": "worker/document.html",
+      "mime": "text/html",
+      "size": 220,
+      "sha256": "9d6b3819ae87509ec8762684aa7dc944ee805fceb612f77926567c34cfeeaf5a"
+    }
+  ]
+}

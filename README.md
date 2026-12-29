@@ -2,11 +2,11 @@
 
 [Русский](README.ru.md) · [SDK documentation](https://github.com/Sharpy-Interactive/App.Sharpy.SDK/wiki)
 
-Choose **Use this template** or **Fork** and clone your own copy. The example is a small standalone, local counter with a validated four-language metadata manifest. It uses the official `sharpy.activities.openManifest()` SDK.
+Choose **Use this template** or **Fork** and clone your own copy. The example is a small standalone, local counter with a validated four-language metadata manifest. It uses the official `sharpy.activities.openManifest()` SDK and includes a real declarative hosted worker package.
 
 ## Build and preview
 
-Requires Node.js 22+, npm and Git (for cloning). The [public SDK](https://www.npmjs.com/package/@sharpichka/sdk) is pinned to version `0.3.0` in the npm lockfile; no GitHub credentials or SDK source builds are required.
+Requires Node.js 22+, npm and Git (for cloning). The [public SDK](https://www.npmjs.com/package/@sharpichka/sdk) is pinned to version `0.5.0` in the npm lockfile; no GitHub credentials or SDK source builds are required.
 
 ```sh
 npm ci
@@ -21,17 +21,21 @@ The last command serves a local-only preview at `http://127.0.0.1:4173`. Open it
 
 - Edit root `sharpy.activity.json`: unique lowercase ID, name and description in all four locales (ru/en/uk/be), SDK version 1, allowed views (must include overview), optional immersive views, account requirement and permanent or seasonal availability.
 - `entrypoint` names a regular built JavaScript file inside this repository; URLs, traversal and symlinks are not allowed.
-- Change `src/activity.ts` and preview assets. Run the tests and commit the updated source, manifest, and generated `dist/activity.js` so reviewers can verify the exact Git revision. The checked-in build is intentionally small and reproducible; the local preview resolves the installed SDK from the immutable dependency.
+- Change `src/activity.ts`, `worker/activity.ts` and preview assets. Run the tests and commit the updated source, both manifests, `dist/activity.js`, and the bundled `dist/worker/activity.js` so reviewers can verify the exact immutable Git revision. The checked-in build is intentionally small and reproducible; the local preview resolves the installed SDK from the immutable dependency.
 - Review the [SDK wiki](https://github.com/Sharpy-Interactive/App.Sharpy.SDK/wiki) before changing the version pin.
 
 ## Import into Sharpy
 
-Git import is an administrator-controlled **metadata-only** workflow: a repository in the Sharpy-Interactive organization must be explicitly permitted, an immutable full commit SHA selected, a valid manifest and ordinary entrypoint blob present, and moderation completed. A fork in another account is a development copy, not automatically eligible for import. It is not automatic execution, publication, or approval of third-party JavaScript. External activity runtime admission and trusted artifact assembly are not available in this version. The local sample does not expose host identity, host data, arbitrary network access, or a token.
+`npm run build` creates a single classic worker at `dist/worker/activity.js`, plus `sharpy.activity.package.json` with the exact two-file inventory, SHA-256 digests, MIME types and `hosted-worker-v1` runtime marker. The included HTML descriptor is inert, not served or executed. The worker renders a bounded text/heading/row/button counter through the SDK; it exposes no identity, network or achievement grants. The standalone preview remains independent.
+
+Git import is administrator-controlled: an explicitly permitted repository, full immutable commit SHA, valid manifests and ordinary Git blobs must undergo host review. Hosted worker preview requires administrator admission and is disabled by default; importing metadata or declaring the marker does not execute, publish or approve any package. Public launch is not enabled. Forks are development copies, not automatically eligible. No host credentials or private data are involved.
 
 ## Files
 
 - `sharpy.activity.json`: strict metadata contract
-- `src/activity.ts` and `dist/activity.js`: reproducible example entrypoint
+- `src/activity.ts` / `dist/activity.js`: independent local counter and metadata demo
+- `worker/activity.ts` / `dist/worker/activity.js`: reproducible hosted worker
+- `worker/document.html`, `sharpy.activity.package.json`: inert descriptor and reviewed inventory
 - `preview.html`, `preview.css`, `scripts/preview*.mjs`: private loopback browser demo
 - `tests/activity.test.mjs`: SDK validation and behavior tests
 - `package-lock.json`: exact npm SDK version, registry integrity and compiler version

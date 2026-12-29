@@ -14,7 +14,7 @@
     "be": "Простая дэманстрацыйная актыўнасць з лакальным лічыльнікам."
   },
   "sdkVersion": "1",
-  "entrypoint": "dist/activity.js",
+  "entrypoint": "dist/worker/activity.js",
   "views": ["overview", "counter"],
   "immersiveViews": ["counter"],
   "requiresAccount": false,
