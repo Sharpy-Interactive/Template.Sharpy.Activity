@@ -6,7 +6,7 @@ Choose **Use this template** or **Fork** and clone your own copy. The example is
 
 ## Build and preview
 
-Requires Node.js 22+, npm and Git (for cloning). The [public SDK](https://www.npmjs.com/package/@sharpichka/sdk) is pinned to version `0.9.0` in the npm lockfile; no GitHub credentials or SDK source builds are required.
+Requires Node.js 22+, npm and Git (for cloning). The [public SDK](https://www.npmjs.com/package/@sharpichka/sdk) is pinned to version `0.10.0` in the npm lockfile; no GitHub credentials or SDK source builds are required.
 
 ```sh
 npm ci
